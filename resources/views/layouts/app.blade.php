@@ -112,10 +112,15 @@
     >
 
         <!-- 1. Header Logo WANTRACE (Tetap di Atas) -->
-        <div class="flex-shrink-0 flex items-center justify-between gap-3 px-6 pt-6 pb-5 border-b border-white/10">
-            <div class="flex items-center gap-3">
-                <img src="{{ asset('images/wi-logo.png') }}?v={{ filemtime(public_path('images/wi-logo.png')) }}" alt="Logo WANTRACE" class="h-10 sm:h-11 w-auto object-contain flex-shrink-0 drop-shadow">
-                <div>
+        <div class="flex-shrink-0 flex items-center justify-between gap-2 px-5 pt-6 pb-5 border-b border-white/10">
+            <div class="flex items-center gap-3 min-w-0">
+                <img
+                    src="{{ asset('images/wi-logo.png') }}?v={{ filemtime(public_path('images/wi-logo.png')) }}"
+                    alt="Logo WANTRACE"
+                    class="h-[52px] w-auto max-w-[54px] object-contain flex-shrink-0 drop-shadow-md"
+                    style="height: 52px; width: auto; max-width: 54px;"
+                >
+                <div class="min-w-0">
                     <span class="font-quando text-lg font-bold tracking-wider text-white uppercase block leading-none">WANTRACE</span>
                     <span class="font-quando text-[10px] text-sky-200 tracking-wide block mt-1">Internship System</span>
                 </div>
@@ -182,6 +187,7 @@
                 $isInternProfileActive = request()->routeIs('admin.intern-profiles.*');
                 $isUserManagementActive = request()->routeIs('admin.users.*');
                 $isReportsActive = request()->routeIs('admin.reports.*');
+                $isAuditLogsActive = request()->routeIs('admin.audit-logs.*');
 
                 // Status Aktif Intern
                 $isInternAttendanceActive = request()->routeIs('intern.attendance.*');
@@ -424,6 +430,26 @@
                             </svg>
                             <span>Laporan &amp; Rekap</span>
                             @if($isReportsActive)
+                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
+                                </span>
+                            @endif
+                        </a>
+                    </div>
+
+                    <!-- 8. Audit Log -->
+                    <div class="relative w-full pl-5 {{ $isAuditLogsActive ? 'z-10' : '' }}">
+                        <a href="{{ route('admin.audit-logs.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isAuditLogsActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                            @if($isAuditLogsActive)
+                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
+                                </span>
+                            @endif
+                            <svg class="w-4 h-4 {{ $isAuditLogsActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                            </svg>
+                            <span>Audit Log</span>
+                            @if($isAuditLogsActive)
                                 <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>

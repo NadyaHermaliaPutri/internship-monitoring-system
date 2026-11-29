@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
+use App\Services\AuditLogService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -119,6 +120,13 @@ class UserController extends Controller
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
+        AuditLogService::record('user.created', $user, null, [
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'is_active' => (bool) $user->is_active,
+        ]);
+
         return redirect()
             ->route('admin.users.index')
             ->with('success', "Akun untuk {$user->name} ({$user->role}) berhasil dibuat.");
@@ -159,6 +167,13 @@ class UserController extends Controller
                 ->withErrors(['role' => 'Anda tidak dapat mengubah peran (role) akun Anda sendiri menjadi non-admin.']);
         }
 
+        $oldValues = [
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'is_active' => (bool) $user->is_active,
+        ];
+
         $payload = [
             'name' => $validated['name'],
             'email' => $validated['email'],
@@ -172,6 +187,19 @@ class UserController extends Controller
         }
 
         $user->update($payload);
+
+        $newValues = [
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'is_active' => (bool) $user->is_active,
+        ];
+
+        if (! empty($validated['password'])) {
+            $newValues['password_updated'] = true;
+        }
+
+        AuditLogService::record('user.updated', $user, $oldValues, $newValues);
 
         return redirect()
             ->route('admin.users.index')
@@ -192,8 +220,14 @@ class UserController extends Controller
             return back()->with('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
         }
 
+        $oldValues = ['is_active' => (bool) $user->is_active];
+
         $user->is_active = ! $user->is_active;
         $user->save();
+
+        AuditLogService::record('user.status_toggled', $user, $oldValues, [
+            'is_active' => (bool) $user->is_active,
+        ]);
 
         $statusText = $user->is_active ? 'diaktifkan kembali' : 'dinonaktifkan';
 

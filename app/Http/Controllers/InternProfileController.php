@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateInternProfileRequest;
 use App\Models\InternProfile;
 use App\Models\User;
+use App\Services\AuditLogService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -127,7 +128,15 @@ class InternProfileController extends Controller
 
         $validated = $request->validated();
 
-        $user->internProfile()->updateOrCreate(
+        $existingProfile = $user->internProfile;
+        $oldValues = $existingProfile ? [
+            'institution'           => $existingProfile->institution,
+            'study_program'         => $existingProfile->study_program,
+            'internship_start_date' => $existingProfile->internship_start_date?->format('Y-m-d'),
+            'internship_end_date'   => $existingProfile->internship_end_date?->format('Y-m-d'),
+        ] : null;
+
+        $profile = $user->internProfile()->updateOrCreate(
             ['user_id' => $user->id],
             [
                 'institution'           => $validated['institution'] ?? null,
@@ -136,6 +145,13 @@ class InternProfileController extends Controller
                 'internship_end_date'   => $validated['internship_end_date'] ?? null,
             ]
         );
+
+        AuditLogService::record('intern_profile.updated', $profile, $oldValues, [
+            'institution'           => $profile->institution,
+            'study_program'         => $profile->study_program,
+            'internship_start_date' => $profile->internship_start_date?->format('Y-m-d'),
+            'internship_end_date'   => $profile->internship_end_date?->format('Y-m-d'),
+        ]);
 
         return redirect()
             ->route('admin.intern-profiles.index')
