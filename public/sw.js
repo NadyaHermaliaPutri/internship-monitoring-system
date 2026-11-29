@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wantrace-static-v2';
+const CACHE_NAME = 'wantrace-static-v3';
 
 // Hanya aset statis aman yang di-cache (tidak pernah cache HTML dinamis, data privat, atau API)
 const PRECACHE_URLS = [

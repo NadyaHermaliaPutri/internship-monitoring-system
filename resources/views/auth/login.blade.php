@@ -12,8 +12,8 @@
     <title>Masuk - WANTRACE Internship System</title>
     
     <!-- PWA Manifest, Favicon & Icons -->
-    <link rel="icon" type="image/png" href="{{ asset('images/wi-logo.png') }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset('images/wi-logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/wi-logo.png') }}?v={{ filemtime(public_path('images/wi-logo.png')) }}">
+    <link rel="shortcut icon" type="image/png" href="{{ asset('images/wi-logo.png') }}?v={{ filemtime(public_path('images/wi-logo.png')) }}">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <link rel="apple-touch-icon" href="{{ asset('icons/icon-192x192.png') }}">
     
@@ -71,11 +71,18 @@
         }
 
         .brand-logo-icon {
-            width: 58px;
-            height: 58px;
+            display: block;
+            height: 4rem;
+            width: auto;
             object-fit: contain;
-            margin-bottom: 0.65rem;
-            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+            margin: 0 auto 0.75rem auto;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.18));
+        }
+
+        @media (min-width: 640px) {
+            .brand-logo-icon {
+                height: 4.5rem;
+            }
         }
 
         .brand-title {
@@ -197,31 +204,9 @@
             background-color: #fffafb;
         }
 
-        .form-options {
-            display: flex;
-            align-items: center;
-            margin: 0.25rem 0 1.65rem 0;
-            font-size: 0.8rem;
-        }
-
-        .remember-me {
-            display: flex;
-            align-items: center;
-            color: #4b5563;
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .remember-me input {
-            margin-right: 0.45rem;
-            accent-color: #015987;
-            width: 15px;
-            height: 15px;
-            cursor: pointer;
-        }
-
         .btn-submit {
             width: 100%;
+            margin-top: 0.5rem;
             background-color: #015987;
             color: #ffffff;
             font-weight: 600;
@@ -304,7 +289,7 @@
             <div class="brand-section">
                 <!-- Logo WANTRACE Resmi -->
                 <img 
-                    src="{{ asset('images/wi-logo.png') }}" 
+                    src="{{ asset('images/wi-logo.png') }}?v={{ filemtime(public_path('images/wi-logo.png')) }}" 
                     alt="Logo WANTRACE" 
                     class="brand-logo-icon"
                 >
@@ -395,14 +380,6 @@
                             </svg>
                         </button>
                     </div>
-                </div>
-
-                <!-- Opsi Ingat Saya -->
-                <div class="form-options">
-                    <label class="remember-me">
-                        <input type="checkbox" name="remember" id="remember" value="1" {{ old('remember') ? 'checked' : '' }}>
-                        <span>Ingat Saya</span>
-                    </label>
                 </div>
 
                 <!-- Tombol Submit -->

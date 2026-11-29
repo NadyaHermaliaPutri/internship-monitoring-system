@@ -31,7 +31,6 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
-            'remember' => ['nullable', 'boolean'],
         ];
     }
 
@@ -82,7 +81,7 @@ class LoginRequest extends FormRequest
         }
 
         // 3. Login pengguna ke dalam session guard
-        Auth::login($user, $this->boolean('remember'));
+        Auth::login($user);
 
         RateLimiter::clear($this->throttleKey());
     }

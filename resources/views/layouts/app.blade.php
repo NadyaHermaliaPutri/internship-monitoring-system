@@ -12,8 +12,8 @@
     <title>@yield('title', 'Dashboard') - WANTRACE | PT WAN Teknologi Internasional</title>
 
     <!-- PWA Manifest, Favicon & Icons -->
-    <link rel="icon" type="image/png" href="{{ asset('images/wi-logo.png') }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset('images/wi-logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/wi-logo.png') }}?v={{ filemtime(public_path('images/wi-logo.png')) }}">
+    <link rel="shortcut icon" type="image/png" href="{{ asset('images/wi-logo.png') }}?v={{ filemtime(public_path('images/wi-logo.png')) }}">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <link rel="apple-touch-icon" href="{{ asset('icons/icon-192x192.png') }}">
 
@@ -114,7 +114,7 @@
         <!-- 1. Header Logo WANTRACE (Tetap di Atas) -->
         <div class="flex-shrink-0 flex items-center justify-between gap-3 px-6 pt-6 pb-5 border-b border-white/10">
             <div class="flex items-center gap-3">
-                <img src="{{ asset('images/wi-logo.png') }}" alt="Logo WANTRACE" class="w-9 h-9 object-contain flex-shrink-0 drop-shadow">
+                <img src="{{ asset('images/wi-logo.png') }}?v={{ filemtime(public_path('images/wi-logo.png')) }}" alt="Logo WANTRACE" class="h-10 sm:h-11 w-auto object-contain flex-shrink-0 drop-shadow">
                 <div>
                     <span class="font-quando text-lg font-bold tracking-wider text-white uppercase block leading-none">WANTRACE</span>
                     <span class="font-quando text-[10px] text-sky-200 tracking-wide block mt-1">Internship System</span>

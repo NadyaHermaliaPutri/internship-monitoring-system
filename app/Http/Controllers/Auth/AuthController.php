@@ -39,15 +39,10 @@ class AuthController extends Controller
         // 2. Regenerasi ID sesi untuk mencegah serangan Session Fixation
         $request->session()->regenerate();
 
-        // 3. Jika "Ingat Saya" tidak dicentang, pastikan tidak ada sisa cookie recaller lama
-        if (! $request->boolean('remember')) {
-            Cookie::queue(Cookie::forget(Auth::guard('web')->getRecallerName()));
-        }
-
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
-        // 4. Alihkan pengguna sesuai dengan role masing-masing
+        // 3. Alihkan pengguna sesuai dengan role masing-masing
         return redirect()->to($user->getDashboardRoute());
     }
 
