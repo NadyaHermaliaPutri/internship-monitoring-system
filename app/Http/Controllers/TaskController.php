@@ -68,6 +68,11 @@ class TaskController extends Controller
             $query->where('intern_user_id', (int) $request->input('intern_id'));
         }
 
+        // Filter opsional: cakupan tugas milik sendiri (khusus Admin: Semua Tugas vs Tugas Saya)
+        if ($user->isAdmin() && $request->string('scope')->toString() === 'mine') {
+            $query->where('pic_user_id', $user->id);
+        }
+
         $tasks = $query
             ->orderByDesc('assigned_at')
             ->orderByDesc('id')
@@ -135,7 +140,7 @@ class TaskController extends Controller
         );
 
         return redirect()
-            ->route('pic.tasks.show', $task)
+            ->route($pic->role.'.tasks.show', $task)
             ->with('success_title', 'Berhasil Ditambahkan')
             ->with('status', 'Tugas berhasil dibuat dengan status Ditugaskan dan otomatis tercatat pada Logbook peserta.');
     }
@@ -190,7 +195,7 @@ class TaskController extends Controller
         );
 
         return redirect()
-            ->route('pic.tasks.show', $task)
+            ->route($request->user()->role.'.tasks.show', $task)
             ->with('success_title', 'Berhasil Diperbarui')
             ->with('status', 'Detail tugas dan batas waktu (deadline) berhasil diperbarui.');
     }

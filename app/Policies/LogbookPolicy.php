@@ -90,17 +90,13 @@ class LogbookPolicy
 
     /**
      * Review / Approval logbook:
-     * - Hanya untuk logbook manual berstatus pending
-     * - Jika related_task_id terisi: hanya PIC pembuat tugas tersebut
-     * - Jika related_task_id = null (mandiri): hanya PIC pembimbing utama di pic_assignments aktif pada log_date
+     * - Hanya untuk logbook manual dengan progres Selesai dan status pending.
+     * - Jika target_pic_user_id terisi: HANYA user yang ID-nya sama dengan target_pic_user_id (PIC atau Admin tujuan).
+     * - Jika target_pic_user_id = null (Mandiri / Umum): HANYA Admin aktif.
      */
     public function review(User $user, Logbook $logbook): bool
     {
-        if (! $user->is_active || ! $user->isPic()) {
-            return false;
-        }
-
-        return $logbook->isReviewableByPic($user->id);
+        return $logbook->canBeReviewedBy($user);
     }
 
     /**

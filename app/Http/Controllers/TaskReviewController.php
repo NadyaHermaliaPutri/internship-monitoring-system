@@ -34,7 +34,7 @@ class TaskReviewController extends Controller
             : 'Permintaan revisi beserta catatan feedback berhasil dikirim kepada peserta.';
 
         return redirect()
-            ->route('pic.tasks.show', $task)
+            ->route($pic->role.'.tasks.show', $task)
             ->with('success_title', 'Review Berhasil Disimpan')
             ->with('status', $message);
     }

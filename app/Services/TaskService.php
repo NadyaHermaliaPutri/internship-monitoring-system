@@ -101,9 +101,11 @@ class TaskService
                 $task->save();
             }
 
-            $logbookTitle = Str::limit('Penugasan PIC: '.$task->title, 150, '');
+            $creatorLabel = $pic->isAdmin() ? 'Admin' : 'PIC';
+            $logbookTitle = Str::limit('Penugasan '.$creatorLabel.': '.$task->title, 150, '');
             $logbookDescription = sprintf(
-                'PIC (%s) memberikan tugas baru: "%s" dengan batas waktu pengumpulan %s WIB.',
+                '%s (%s) memberikan tugas baru: "%s" dengan batas waktu pengumpulan %s WIB.',
+                $creatorLabel,
                 $pic->name,
                 $task->title,
                 $deadlineAt->translatedFormat('d M Y H:i')

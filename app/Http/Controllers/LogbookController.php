@@ -72,7 +72,7 @@ class LogbookController extends Controller
         $relations = [
             'intern:id,name,email',
             'reviewer:id,name',
-            'targetPic:id,name',
+            'targetPic:id,name,role',
             'task.pic:id,name',
             'relatedTask.pic:id,name',
             'evidenceMedia:id,owner_user_id,category,original_name,mime_type,file_size_bytes',
@@ -173,7 +173,12 @@ class LogbookController extends Controller
         }
 
         $picOptions = $user->isIntern()
-            ? User::query()->where('role', 'pic')->where('is_active', true)->orderBy('name')->get(['id', 'name'])
+            ? User::query()
+                ->whereIn('role', ['pic', 'admin'])
+                ->where('is_active', true)
+                ->orderByRaw("CASE WHEN role = 'pic' THEN 0 ELSE 1 END")
+                ->orderBy('name')
+                ->get(['id', 'name', 'role'])
             : collect();
 
         return view('logbooks.index', [
@@ -197,10 +202,11 @@ class LogbookController extends Controller
         Gate::authorize('create', Logbook::class);
 
         $picOptions = User::query()
-            ->where('role', 'pic')
+            ->whereIn('role', ['pic', 'admin'])
             ->where('is_active', true)
+            ->orderByRaw("CASE WHEN role = 'pic' THEN 0 ELSE 1 END")
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'role']);
 
         return view('logbooks.create', [
             'picOptions' => $picOptions,
@@ -225,8 +231,8 @@ class LogbookController extends Controller
         );
 
         $message = $created->target_pic_user_id !== null
-            ? 'Logbook harian berhasil disimpan sebagai Sedang Dikerjakan. Klik Selesai bila kegiatan sudah rampung agar masuk antrian review PIC.'
-            : 'Logbook kegiatan mandiri berhasil disimpan sebagai Sedang Dikerjakan.';
+            ? 'Logbook harian berhasil disimpan sebagai Sedang Dikerjakan. Klik Selesai bila kegiatan sudah rampung agar masuk antrian review.'
+            : 'Logbook kegiatan mandiri berhasil disimpan sebagai Sedang Dikerjakan. Klik Selesai bila rampung agar masuk antrian review Admin.';
 
         return redirect()
             ->route('intern.logbooks.index')
@@ -244,7 +250,7 @@ class LogbookController extends Controller
         $logbook->load([
             'intern:id,name,email',
             'reviewer:id,name',
-            'targetPic:id,name',
+            'targetPic:id,name,role',
             'task.pic:id,name',
             'relatedTask.pic:id,name',
             'evidenceMedia',
@@ -267,10 +273,11 @@ class LogbookController extends Controller
         $logbook->load(['revisions', 'evidenceMedia']);
 
         $picOptions = User::query()
-            ->where('role', 'pic')
+            ->whereIn('role', ['pic', 'admin'])
             ->where('is_active', true)
+            ->orderByRaw("CASE WHEN role = 'pic' THEN 0 ELSE 1 END")
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'role']);
 
         return view('logbooks.edit', [
             'logbook' => $logbook,
@@ -317,8 +324,8 @@ class LogbookController extends Controller
         $completed = $this->logbookService->completeManualEntry($logbook, $user);
 
         $message = $completed->target_pic_user_id !== null
-            ? 'Kegiatan berhasil ditandai Selesai dan kini masuk antrian Menunggu Review PIC.'
-            : 'Kegiatan mandiri berhasil ditandai Selesai.';
+            ? 'Kegiatan berhasil ditandai Selesai dan kini masuk antrian Menunggu Review pemberi tugas.'
+            : 'Kegiatan mandiri berhasil ditandai Selesai dan kini masuk antrian Menunggu Review Admin.';
 
         return redirect()
             ->back(fallback: route('intern.logbooks.index'))
@@ -341,7 +348,7 @@ class LogbookController extends Controller
             : 'Permintaan revisi logbook beserta catatan berhasil dikirim kepada peserta.';
 
         return redirect()
-            ->route('pic.logbooks.show', $logbook)
+            ->route($pic->role.'.logbooks.show', $logbook)
             ->with('success_title', 'Review Berhasil Disimpan')
             ->with('status', $message);
     }

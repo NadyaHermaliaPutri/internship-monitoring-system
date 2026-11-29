@@ -324,7 +324,7 @@ class LogbookReviewTest extends TestCase
         $this->actingAs($picA)->get(route('pic.logbooks.index'))->assertOk()->assertDontSee('Mengerjakan Slicing UI Tugas PIC B');
         $this->actingAs($picA)->get(route('pic.logbooks.show', $logbookForPicB))->assertForbidden();
 
-        // 3. Peserta membuat logbook Mandiri / Umum (tanpa PIC) -> status null (baik saat Sedang Dikerjakan maupun setelah Selesai)
+        // 3. Peserta membuat logbook Mandiri / Umum (tanpa PIC) -> awalnya Sedang Dikerjakan (null), setelah Selesai menjadi Pending (review Admin) & TIDAK muncul di PIC
         $this->actingAs($intern)->post(route('intern.logbooks.store'), [
             'log_date' => '2026-11-20',
             'target_pic_user_id' => '',
@@ -340,7 +340,7 @@ class LogbookReviewTest extends TestCase
         $this->actingAs($intern)->patch(route('intern.logbooks.complete', $mandiriLogbook))->assertRedirect();
         $mandiriLogbook->refresh();
         $this->assertSame(LogbookActivityStatus::Selesai, $mandiriLogbook->activity_status);
-        $this->assertNull($mandiriLogbook->status);
+        $this->assertSame(LogbookStatus::Pending, $mandiriLogbook->status);
 
         $this->actingAs($intern)->get(route('intern.logbooks.index'))->assertOk()->assertSee('Townhall & Belajar Mandiri');
         $this->actingAs($admin)->get(route('admin.logbooks.index'))->assertOk()->assertSee('Townhall & Belajar Mandiri');
@@ -353,5 +353,82 @@ class LogbookReviewTest extends TestCase
 
         // EWS logbook harian tetap menghitung keduanya (yang memilih PIC + Mandiri)
         $this->assertSame(2, Logbook::query()->forEwsFulfillment($intern->id, '2026-11-20')->count());
+    }
+
+    public function test_admin_logbook_review_ownership_for_mandiri_admin_targeted_and_pic_targeted(): void
+    {
+        $adminA = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $adminB = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $picA = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $picB = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        // 1. Logbook Mandiri -> setelah Selesai menjadi pending, HANYA Admin yang boleh me-review (PIC ditolak 403)
+        $this->actingAs($intern)->post(route('intern.logbooks.store'), [
+            'log_date' => '2026-11-20',
+            'target_pic_user_id' => '',
+            'title' => 'Logbook Mandiri Review Admin',
+            'result' => 'Dokumentasi internal selesai.',
+        ])->assertRedirect(route('intern.logbooks.index'));
+        $mandiri = Logbook::where('title', 'Logbook Mandiri Review Admin')->firstOrFail();
+        $this->actingAs($intern)->patch(route('intern.logbooks.complete', $mandiri))->assertRedirect();
+
+        $this->actingAs($picA)->post(route('pic.logbooks.review', $mandiri), [
+            'decision' => LogbookStatus::Approved->value,
+        ])->assertForbidden();
+
+        $this->actingAs($adminA)->post(route('admin.logbooks.review', $mandiri), [
+            'decision' => LogbookStatus::Approved->value,
+            'review_note' => 'Disetujui oleh Admin HR.',
+        ])->assertRedirect(route('admin.logbooks.show', $mandiri));
+        $this->assertSame(LogbookStatus::Approved, $mandiri->fresh()->status);
+        $this->assertSame($adminA->id, $mandiri->fresh()->reviewed_by);
+
+        // 2. Logbook ditujukan ke Admin A -> HANYA Admin A yang boleh me-review (Admin B & PIC A ditolak 403)
+        $this->actingAs($intern)->post(route('intern.logbooks.store'), [
+            'log_date' => '2026-11-20',
+            'target_pic_user_id' => $adminA->id,
+            'title' => 'Logbook Khusus Admin A',
+            'result' => 'Laporan data peserta untuk Admin A.',
+        ])->assertRedirect(route('intern.logbooks.index'));
+        $forAdminA = Logbook::where('title', 'Logbook Khusus Admin A')->firstOrFail();
+        $this->actingAs($intern)->patch(route('intern.logbooks.complete', $forAdminA))->assertRedirect();
+
+        $this->actingAs($adminB)->post(route('admin.logbooks.review', $forAdminA), [
+            'decision' => LogbookStatus::Approved->value,
+        ])->assertForbidden();
+        $this->actingAs($picA)->post(route('pic.logbooks.review', $forAdminA), [
+            'decision' => LogbookStatus::Approved->value,
+        ])->assertForbidden();
+
+        $this->actingAs($adminA)->post(route('admin.logbooks.review', $forAdminA), [
+            'decision' => LogbookStatus::Approved->value,
+        ])->assertRedirect(route('admin.logbooks.show', $forAdminA));
+        $this->assertSame(LogbookStatus::Approved, $forAdminA->fresh()->status);
+
+        // 3. Logbook ditujukan ke PIC A -> HANYA PIC A yang boleh me-review (Admin A & PIC B ditolak 403)
+        $this->actingAs($intern)->post(route('intern.logbooks.store'), [
+            'log_date' => '2026-11-20',
+            'target_pic_user_id' => $picA->id,
+            'title' => 'Logbook Khusus PIC A',
+            'result' => 'Implementasi fitur PIC A.',
+        ])->assertRedirect(route('intern.logbooks.index'));
+        $forPicA = Logbook::where('title', 'Logbook Khusus PIC A')->firstOrFail();
+        $this->actingAs($intern)->patch(route('intern.logbooks.complete', $forPicA))->assertRedirect();
+
+        // Admin A hanya bisa memantau read-only, dilarang me-review (403)
+        $this->actingAs($adminA)->get(route('admin.logbooks.show', $forPicA))->assertOk()->assertSee('Mode Pantauan');
+        $this->actingAs($adminA)->post(route('admin.logbooks.review', $forPicA), [
+            'decision' => LogbookStatus::Approved->value,
+        ])->assertForbidden();
+        $this->actingAs($picB)->post(route('pic.logbooks.review', $forPicA), [
+            'decision' => LogbookStatus::Approved->value,
+        ])->assertForbidden();
+
+        // PIC A berhasil me-review
+        $this->actingAs($picA)->post(route('pic.logbooks.review', $forPicA), [
+            'decision' => LogbookStatus::Approved->value,
+        ])->assertRedirect(route('pic.logbooks.show', $forPicA));
+        $this->assertSame(LogbookStatus::Approved, $forPicA->fresh()->status);
     }
 }

@@ -103,17 +103,36 @@
                 </p>
             </div>
 
-            @if ($user->isPic())
-                <a
-                    href="{{ route('pic.tasks.create') }}"
-                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#015987] hover:bg-[#014467] text-white font-bold text-xs shadow-xs transition"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    <span>Buat Tugas Baru</span>
-                </a>
-            @endif
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($user->isAdmin())
+                    <div class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
+                        <a
+                            href="{{ route('admin.tasks.index', array_filter(['search' => request('search'), 'status' => request('status'), 'overdue' => request('overdue'), 'intern_id' => request('intern_id')])) }}"
+                            class="px-3 py-1.5 rounded-lg transition {{ request('scope') !== 'mine' ? 'bg-white text-[#015987] shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900' }}"
+                        >
+                            Semua Tugas
+                        </a>
+                        <a
+                            href="{{ route('admin.tasks.index', array_filter(['scope' => 'mine', 'search' => request('search'), 'status' => request('status'), 'overdue' => request('overdue'), 'intern_id' => request('intern_id')])) }}"
+                            class="px-3 py-1.5 rounded-lg transition {{ request('scope') === 'mine' ? 'bg-white text-[#015987] shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900' }}"
+                        >
+                            Tugas Saya
+                        </a>
+                    </div>
+                @endif
+
+                @can('create', \App\Models\Task::class)
+                    <a
+                        href="{{ route($rolePrefix . '.tasks.create') }}"
+                        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#015987] hover:bg-[#014467] text-white font-bold text-xs shadow-xs transition"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        <span>Buat Tugas Baru</span>
+                    </a>
+                @endcan
+            </div>
         </div>
 
         {{-- Bar Filter & Pencarian --}}
@@ -223,7 +242,7 @@
                         @foreach ($tasks as $taskItem)
                             @php
                                 $isOverdue = $taskItem->isOverdue();
-                                $needsPicReview = $user->isPic() && $taskItem->canBeReviewedByPic();
+                                $needsPicReview = $user->can('review', $taskItem) && $taskItem->canBeReviewedByPic();
                                 $statusBadge = match ($taskItem->status->value) {
                                     'accepted' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                     'submitted', 'resubmitted' => 'bg-amber-50 text-amber-700 border-amber-200',
@@ -275,7 +294,7 @@
                                     <div class="inline-flex items-center justify-end gap-2">
                                         @if ($needsPicReview)
                                             <a
-                                                href="{{ route('pic.tasks.show', $taskItem) }}"
+                                                href="{{ route($rolePrefix . '.tasks.show', $taskItem) }}"
                                                 class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-xs font-bold text-white shadow-xs transition"
                                             >
                                                 Review Tugas
@@ -304,7 +323,7 @@
 
                                         @can('update', $taskItem)
                                             <a
-                                                href="{{ route('pic.tasks.edit', $taskItem) }}"
+                                                href="{{ route($rolePrefix . '.tasks.edit', $taskItem) }}"
                                                 class="px-3 py-1.5 rounded-xl bg-[#015987] hover:bg-[#014467] text-xs font-semibold text-white transition"
                                             >
                                                 Edit / Deadline
@@ -381,7 +400,7 @@
 
                             @can('update', $taskItem)
                                 <a
-                                    href="{{ route('pic.tasks.edit', $taskItem) }}"
+                                    href="{{ route($rolePrefix . '.tasks.edit', $taskItem) }}"
                                     class="px-3 py-1.5 rounded-xl bg-[#015987] text-xs font-semibold text-white"
                                 >
                                     Edit / Deadline
