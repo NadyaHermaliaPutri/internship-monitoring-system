@@ -267,8 +267,11 @@ class TaskReviewTest extends TestCase
             'decision' => TaskReviewDecision::Accepted->value,
         ])->assertForbidden();
 
-        // 4. Admin (hanya monitoring read-only) -> 403 Forbidden
+        // 4. Admin (bukan pembuat tugas PIC ini -> hanya monitoring read-only) -> 403 Forbidden
         $this->actingAs($admin)->post(route('pic.tasks.reviews.store', $task), [
+            'decision' => TaskReviewDecision::Accepted->value,
+        ])->assertForbidden();
+        $this->actingAs($admin)->post(route('admin.tasks.reviews.store', $task), [
             'decision' => TaskReviewDecision::Accepted->value,
         ])->assertForbidden();
 

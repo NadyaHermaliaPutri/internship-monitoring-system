@@ -168,10 +168,9 @@ class LogbookService
                 $resolvedActivityStatus = $locked->activity_status ?? LogbookActivityStatus::SedangDikerjakan;
             }
 
-            $nextStatus = null;
-            if ($targetPicUserId !== null && $resolvedActivityStatus === LogbookActivityStatus::Selesai) {
-                $nextStatus = LogbookStatus::Pending;
-            }
+            $nextStatus = $resolvedActivityStatus === LogbookActivityStatus::Selesai
+                ? LogbookStatus::Pending
+                : null;
 
             $locked->update([
                 'log_date' => $data['log_date'],
@@ -244,7 +243,7 @@ class LogbookService
                 ]);
             }
 
-            if (! $pic->isPic() || ! $pic->is_active || ! $locked->isReviewableByPic($pic->id)) {
+            if (! $locked->canBeReviewedBy($pic)) {
                 throw ValidationException::withMessages([
                     'logbook' => 'Anda tidak berwenang meninjau logbook ini.',
                 ]);
@@ -303,7 +302,7 @@ class LogbookService
 
             $locked->update([
                 'activity_status' => LogbookActivityStatus::Selesai->value,
-                'status' => $locked->target_pic_user_id !== null ? LogbookStatus::Pending : null,
+                'status' => LogbookStatus::Pending,
             ]);
 
             return $locked->refresh();

@@ -95,9 +95,8 @@ enum TaskStatus: string
                 default => [],
             },
             self::Submitted, self::Resubmitted => match ($actorRole) {
-                'pic' => [self::RevisionRequested, self::Accepted],
+                'pic', 'admin' => [self::RevisionRequested, self::Accepted],
                 'intern' => [],
-                'admin' => [],
                 null => [self::RevisionRequested, self::Accepted],
                 default => [],
             },

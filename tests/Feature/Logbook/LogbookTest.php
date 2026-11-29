@@ -840,7 +840,7 @@ class LogbookTest extends TestCase
         $this->assertSame(LogbookStatus::Pending, $picTargetedInProgress->status);
         $this->assertSame('Menunggu Review', $picTargetedInProgress->displayStatusBadge()['label']);
 
-        // 4. Klik Selesai pada logbook Mandiri -> activity_status Selesai & status tetap null (tidak pernah Menunggu Review)
+        // 4. Klik Selesai pada logbook Mandiri -> activity_status Selesai & status Pending (Menunggu Review Admin)
         $this->actingAs($intern)
             ->from(route('intern.logbooks.index'))
             ->patch(route('intern.logbooks.complete', $mandiriInProgress))
@@ -848,10 +848,10 @@ class LogbookTest extends TestCase
 
         $mandiriInProgress->refresh();
         $this->assertSame(LogbookActivityStatus::Selesai, $mandiriInProgress->activity_status);
-        $this->assertNull($mandiriInProgress->status);
-        $this->assertSame('Selesai', $mandiriInProgress->displayStatusBadge()['label']);
+        $this->assertSame(LogbookStatus::Pending, $mandiriInProgress->status);
+        $this->assertSame('Menunggu Review', $mandiriInProgress->displayStatusBadge()['label']);
 
-        // 5. Mengubah target PIC pada logbook Selesai: Mandiri -> PIC menjadi Pending, PIC -> Mandiri menjadi null
+        // 5. Mengubah target pada logbook Selesai (Mandiri <-> PIC): tetap Pending agar masuk review tujuan baru
         $this->actingAs($intern)->put(route('intern.logbooks.update', $mandiriInProgress), [
             'log_date' => '2026-11-18',
             'target_pic_user_id' => $pic->id,
@@ -859,16 +859,18 @@ class LogbookTest extends TestCase
             'result' => 'Ringkasan selesai dan diajukan ke PIC.',
         ])->assertRedirect(route('intern.logbooks.show', $mandiriInProgress));
 
+        $this->assertSame($pic->id, $mandiriInProgress->fresh()->target_pic_user_id);
         $this->assertSame(LogbookStatus::Pending, $mandiriInProgress->fresh()->status);
 
         $this->actingAs($intern)->put(route('intern.logbooks.update', $mandiriInProgress), [
             'log_date' => '2026-11-18',
             'target_pic_user_id' => '',
             'title' => 'Belajar dokumentasi Laravel Mandiri',
-            'result' => 'Dikembalikan menjadi catatan mandiri.',
+            'result' => 'Dikembalikan menjadi catatan mandiri untuk review Admin.',
         ])->assertRedirect(route('intern.logbooks.show', $mandiriInProgress));
 
-        $this->assertNull($mandiriInProgress->fresh()->status);
+        $this->assertNull($mandiriInProgress->fresh()->target_pic_user_id);
+        $this->assertSame(LogbookStatus::Pending, $mandiriInProgress->fresh()->status);
 
         // 6. Tidak bisa ditandai Selesai dua kali (403)
         $this->actingAs($intern)->patch(route('intern.logbooks.complete', $picTargetedInProgress))->assertForbidden();

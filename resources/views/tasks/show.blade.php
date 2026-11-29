@@ -110,7 +110,7 @@
 
                 @can('update', $task)
                     <a
-                        href="{{ route('pic.tasks.edit', $task) }}"
+                        href="{{ route($rolePrefix . '.tasks.edit', $task) }}"
                         class="px-4 py-2 rounded-xl bg-[#015987] hover:bg-[#014467] text-xs font-bold text-white"
                     >
                         Edit Tugas / Deadline
@@ -216,7 +216,19 @@
 
     </div>
 
-    {{-- PANEL REVIEW SUBMISSION TERBARU (KHUSUS PIC PENANGGUNG JAWAB SAAT STATUS SUBMITTED / RESUBMITTED) --}}
+    {{-- Banner Info Mode Pantauan Read-Only untuk Admin pada Tugas Buatan PIC/Admin Lain --}}
+    @if ($user->isAdmin() && $task->pic_user_id !== $user->id)
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 text-xs flex flex-wrap items-center justify-between gap-2">
+            <p>
+                Tugas dibuat oleh <strong>{{ $task->pic?->name ?? 'PIC' }}</strong> — mode pantauan (<em>read-only</em>), hanya pembuat tugas yang dapat mengedit atau me-review.
+            </p>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/70 text-slate-700">
+                Mode Pantauan
+            </span>
+        </div>
+    @endif
+
+    {{-- PANEL REVIEW SUBMISSION TERBARU (KHUSUS PEMBUAT TUGAS: PIC / ADMIN SAAT STATUS SUBMITTED / RESUBMITTED) --}}
     @if ($user->can('review', $task) && $task->canBeReviewedByPic() && $latestSubmission)
         <div class="bg-white rounded-2xl border-2 border-amber-300 shadow-xs p-6 sm:p-8 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
@@ -284,7 +296,7 @@
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('pic.tasks.reviews.store', $task) }}" class="space-y-4">
+            <form method="POST" action="{{ route($rolePrefix . '.tasks.reviews.store', $task) }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="task_submission_id" value="{{ $latestSubmission->id }}">
 

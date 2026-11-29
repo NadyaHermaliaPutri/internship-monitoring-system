@@ -5,26 +5,27 @@
 @section('page-subtitle', 'Tugas baru otomatis tercatat pada logbook harian peserta')
 
 @section('content')
+@php $rolePrefix = auth()->user()->role; @endphp
 <div class="max-w-3xl mx-auto">
     <div class="bg-white rounded-2xl border border-slate-200/70 shadow-xs p-6 sm:p-8 space-y-6">
         <div class="flex items-center justify-between pb-4 border-b border-slate-100">
             <div>
                 <h2 class="text-base font-bold text-[#015987]">Formulir Penugasan Baru</h2>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    Pilih peserta bimbingan aktif dan tentukan batas waktu pengumpulan (WIB).
+                    Pilih peserta magang aktif dan tentukan batas waktu pengumpulan (WIB).
                 </p>
             </div>
-            <a href="{{ route('pic.tasks.index') }}" class="text-xs font-bold text-[#015987] hover:underline">
+            <a href="{{ route($rolePrefix . '.tasks.index') }}" class="text-xs font-bold text-[#015987] hover:underline">
                 &larr; Kembali ke Daftar Tugas
             </a>
         </div>
 
         @if ($internOptions->isEmpty())
             <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-                Saat ini belum ada peserta magang aktif yang berada dalam periode penugasan Anda.
+                Saat ini belum ada peserta magang aktif yang tersedia untuk diberikan tugas.
             </div>
         @else
-            <form method="POST" action="{{ route('pic.tasks.store') }}" enctype="multipart/form-data" class="space-y-5">
+            <form method="POST" action="{{ route($rolePrefix . '.tasks.store') }}" enctype="multipart/form-data" class="space-y-5">
                 @csrf
 
                 <div>
@@ -121,7 +122,7 @@
                 </div>
 
                 <div class="pt-3 flex items-center justify-end gap-3">
-                    <a href="{{ route('pic.tasks.index') }}" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                    <a href="{{ route($rolePrefix . '.tasks.index') }}" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">
                         Batal
                     </a>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#015987] hover:bg-[#014467] text-white text-xs font-bold">

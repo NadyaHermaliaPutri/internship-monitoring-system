@@ -85,6 +85,7 @@ class StoreTaskSubmissionRequest extends FormRequest
             'submission_url.url' => 'Tautan bukti harus berupa URL yang valid (diawali http:// atau https://).',
             'submission_url.max' => 'Tautan URL maksimal 2048 karakter.',
             'evidence_file.required_without' => 'Minimal salah satu bukti tugas (berkas/video atau tautan URL) wajib diunggah.',
+            'evidence_file.uploaded' => 'Berkas gagal diunggah ke server. Pastikan ukuran file tidak melebihi batas upload server (php.ini upload_max_filesize) serta batas aplikasi (maks. 10 MB untuk foto/dokumen atau 15 MB untuk video).',
             'evidence_file.file' => 'Bukti unggahan harus berupa berkas yang valid.',
             'evidence_file.mimes' => 'Format berkas tidak didukung. Gunakan MP4/WEBM/MOV, PDF, Office, Gambar (JPG/PNG/WEBP), atau ZIP/RAR.',
             'evidence_file.max' => 'Ukuran berkas melebihi batas maksimal 15 MB.',

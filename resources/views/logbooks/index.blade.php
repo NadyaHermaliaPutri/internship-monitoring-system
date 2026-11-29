@@ -257,7 +257,7 @@
                                                             </span>
                                                         @elseif ($item->targetPic)
                                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
-                                                                PIC: {{ $item->targetPic->name }}
+                                                                {{ $item->targetPic->role === 'admin' ? 'Admin' : 'PIC' }}: {{ $item->targetPic->name }}
                                                             </span>
                                                         @else
                                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
@@ -515,7 +515,7 @@
                     <tbody class="divide-y divide-slate-100 text-xs">
                         @foreach ($logbooks as $item)
                             @php
-                                $needsPicReview = $user->isPic() && $user->can('review', $item);
+                                $needsPicReview = ($user->isPic() || $user->isAdmin()) && $user->can('review', $item);
                             @endphp
                             <tr class="{{ $needsPicReview ? 'bg-amber-50/35' : '' }} hover:bg-slate-50/80 transition align-middle">
                                 {{-- Tanggal --}}
@@ -540,7 +540,7 @@
                                             </span>
                                         @elseif ($item->targetPic)
                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
-                                                PIC: {{ $item->targetPic->name }}
+                                                {{ $item->targetPic->role === 'admin' ? 'Admin' : 'PIC' }}: {{ $item->targetPic->name }}
                                             </span>
                                         @else
                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
@@ -602,7 +602,7 @@
                                             </a>
                                         @elseif ($needsPicReview)
                                             <a
-                                                href="{{ route('pic.logbooks.show', $item) }}"
+                                                href="{{ route($rolePrefix . '.logbooks.show', $item) }}"
                                                 class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-xs font-bold text-white shadow-xs transition"
                                             >
                                                 Review Logbook

@@ -163,7 +163,6 @@ class Logbook extends Model
 
             if (
                 $this->status === LogbookStatus::Pending
-                && $this->target_pic_user_id !== null
                 && $this->activity_status === LogbookActivityStatus::Selesai
             ) {
                 return [
@@ -359,5 +358,31 @@ class Logbook extends Model
         }
 
         return (int) $this->target_pic_user_id === $picUserId;
+    }
+
+    /**
+     * Memeriksa apakah pengguna (PIC atau Admin) berwenang ME-REVIEW logbook manual ini:
+     * - Hanya source = manual, progres Selesai, dan status Pending.
+     * - Jika target_pic_user_id terisi -> HANYA user dengan ID === target_pic_user_id (PIC atau Admin tujuan).
+     * - Jika target_pic_user_id === null (Mandiri / Umum) -> HANYA role admin aktif.
+     */
+    public function canBeReviewedBy(User $reviewer): bool
+    {
+        if (! $reviewer->is_active || ! ($reviewer->isPic() || $reviewer->isAdmin())) {
+            return false;
+        }
+
+        if (! $this->isManual()
+            || $this->activity_status !== LogbookActivityStatus::Selesai
+            || $this->status !== LogbookStatus::Pending
+        ) {
+            return false;
+        }
+
+        if ($this->target_pic_user_id !== null) {
+            return (int) $this->target_pic_user_id === $reviewer->id;
+        }
+
+        return $reviewer->isAdmin();
     }
 }

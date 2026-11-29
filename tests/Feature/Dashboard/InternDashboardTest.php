@@ -34,13 +34,21 @@ class InternDashboardTest extends TestCase
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
         $otherIntern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
-        // Tugas milik intern yang login (perlu revisi)
+        // Tugas milik intern yang login (perlu revisi & tugas baru)
         $myTask = Task::factory()->create([
             'pic_user_id' => $pic->id,
             'intern_user_id' => $intern->id,
             'title' => 'Integrasi Modul Notifikasi Asli',
             'status' => TaskStatus::RevisionRequested,
             'deadline_at' => Carbon::create(2026, 11, 27, 17, 0, 0, 'Asia/Jakarta'),
+        ]);
+
+        Task::factory()->create([
+            'pic_user_id' => $pic->id,
+            'intern_user_id' => $intern->id,
+            'title' => 'Susun Laporan Mingguan',
+            'status' => TaskStatus::Assigned,
+            'deadline_at' => Carbon::create(2026, 11, 29, 17, 0, 0, 'Asia/Jakarta'),
         ]);
 
         // Logbook manual milik intern yang perlu revisi
@@ -73,10 +81,13 @@ class InternDashboardTest extends TestCase
         $response->assertDontSee('ExpressJS');
         $response->assertDontSee('Yustyar');
 
-        // Data asli milik peserta tampil pada dashboard & dropdown lonceng header
+        // Data asli milik peserta tampil pada dashboard & dropdown lonceng header dengan teks notifikasi netral
         $response->assertSee('Integrasi Modul Notifikasi Asli');
         $response->assertSee('Budi Pembimbing');
         $response->assertSee('Logbook Pengujian Header Bell');
+        $response->assertSee('Tugas Baru');
+        $response->assertSee('Tugas baru "Susun Laporan Mingguan" telah diberikan.');
+        $response->assertDontSee('Tugas Baru dari PIC');
         $response->assertSee(route('intern.tasks.show', $myTask), false);
         $response->assertSee(route('intern.logbooks.show', $myLogbook), false);
         $response->assertSee('id="header-notification-dropdown"', false);

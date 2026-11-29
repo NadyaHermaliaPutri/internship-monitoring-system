@@ -176,11 +176,7 @@ class Task extends Model
             return false;
         }
 
-        if ($actor->isPic() && $this->pic_user_id !== $actor->id) {
-            return false;
-        }
-
-        if ($actor->isAdmin()) {
+        if (($actor->isPic() || $actor->isAdmin()) && $this->pic_user_id !== $actor->id) {
             return false;
         }
 
@@ -200,8 +196,7 @@ class Task extends Model
         }
 
         if (($actor->isIntern() && $this->intern_user_id !== $actor->id)
-            || ($actor->isPic() && $this->pic_user_id !== $actor->id)
-            || $actor->isAdmin()
+            || (($actor->isPic() || $actor->isAdmin()) && $this->pic_user_id !== $actor->id)
         ) {
             throw ValidationException::withMessages([
                 'task' => 'Anda tidak memiliki wewenang atas tugas ini.',

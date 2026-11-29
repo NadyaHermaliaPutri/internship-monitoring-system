@@ -325,31 +325,119 @@ class TaskManagementTest extends TestCase
         $this->actingAs($intern)->get(route('intern.tasks.show', $task))->assertOk()->assertSee('Tidak ada deskripsi tambahan.');
     }
 
-    public function test_admin_sidebar_hides_task_menu_while_pic_and_intern_keep_it(): void
+    public function test_admin_pic_and_intern_sidebars_all_display_task_menu(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
-        // Admin tidak melihat link menu Tugas (admin.tasks.index) di sidebar
+        // Admin melihat menu Tugas Peserta (admin.tasks.index) di sidebar
         $this->actingAs($admin)
             ->get(route('admin.logbooks.index'))
             ->assertOk()
-            ->assertDontSee('href="'.route('admin.tasks.index').'"', false);
+            ->assertSee('href="'.route('admin.tasks.index').'"', false)
+            ->assertSee('Tugas Peserta');
 
-        // PIC tetap melihat menu Tugas (pic.tasks.index) di sidebar
+        // PIC tetap melihat menu Tugas Peserta (pic.tasks.index) di sidebar
         $this->actingAs($pic)
             ->get(route('pic.logbooks.index'))
             ->assertOk()
             ->assertSee('href="'.route('pic.tasks.index').'"', false)
             ->assertSee('Tugas Peserta');
 
-        // Peserta tetap melihat menu Tugas (intern.tasks.index) di sidebar
+        // Peserta tetap melihat menu Tugas Peserta (intern.tasks.index) di sidebar
         $this->actingAs($intern)
             ->get(route('intern.logbooks.index'))
             ->assertOk()
             ->assertSee('href="'.route('intern.tasks.index').'"', false)
             ->assertSee('Tugas Peserta');
+    }
+
+    public function test_admin_can_create_edit_and_review_own_task_but_is_forbidden_on_pic_or_other_admin_tasks(): void
+    {
+        $adminA = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $adminB = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        // 1. Admin A membuat tugas baru -> tercatat pic_user_id = adminA->id & logbook otomatis
+        $createResponse = $this->actingAs($adminA)->post(route('admin.tasks.store'), [
+            'intern_user_id' => $intern->id,
+            'title' => 'Audit Data Magang oleh Admin A',
+            'description' => 'Siapkan rekap absensi bulanan.',
+            'deadline_at' => '2026-11-25 17:00',
+        ]);
+
+        $adminATask = Task::query()->where('title', 'Audit Data Magang oleh Admin A')->firstOrFail();
+        $createResponse->assertRedirect(route('admin.tasks.show', $adminATask));
+        $this->assertSame($adminA->id, $adminATask->pic_user_id);
+        $this->assertSame(TaskStatus::Assigned, $adminATask->status);
+        $this->assertDatabaseHas('logbooks', [
+            'task_id' => $adminATask->id,
+            'intern_user_id' => $intern->id,
+            'source' => LogbookSource::TaskAssignment->value,
+        ]);
+
+        // 2. Admin A dapat mengedit tugas buatannya sendiri
+        $this->actingAs($adminA)->put(route('admin.tasks.update', $adminATask), [
+            'title' => 'Audit Data Magang oleh Admin A v2',
+            'description' => 'Tambahkan kolom ringkasan.',
+            'deadline_at' => '2026-11-26 17:00',
+        ])->assertRedirect(route('admin.tasks.show', $adminATask));
+        $this->assertSame('Audit Data Magang oleh Admin A v2', $adminATask->fresh()->title);
+
+        // 3. Peserta mengumpulkan tugas -> Admin A dapat me-review (accepted) tugas buatannya sendiri
+        $this->actingAs($intern)->post(route('intern.tasks.submissions.store', $adminATask), [
+            'submission_url' => 'https://github.com/ptwan/audit-report',
+        ])->assertRedirect(route('intern.tasks.show', $adminATask));
+
+        $this->actingAs($adminA)->post(route('admin.tasks.reviews.store', $adminATask), [
+            'decision' => 'accepted',
+            'feedback' => 'Rekap sudah lengkap dan diterima.',
+        ])->assertRedirect(route('admin.tasks.show', $adminATask));
+        $this->assertSame(TaskStatus::Accepted, $adminATask->fresh()->status);
+        $this->assertSame($adminA->id, $adminATask->fresh()->accepted_by);
+
+        // 4. Isolasi kepemilikan ketat: Admin A DILARANG (403) mengedit/me-review tugas buatan PIC atau Admin B
+        $picTask = Task::factory()->create([
+            'pic_user_id' => $pic->id,
+            'intern_user_id' => $intern->id,
+            'title' => 'Tugas Milik PIC',
+            'status' => TaskStatus::Submitted,
+        ]);
+        $adminBTask = Task::factory()->create([
+            'pic_user_id' => $adminB->id,
+            'intern_user_id' => $intern->id,
+            'title' => 'Tugas Milik Admin B',
+            'status' => TaskStatus::Submitted,
+        ]);
+
+        // Monitoring read-only tetap 200 OK dengan indikator Mode Pantauan
+        $this->actingAs($adminA)->get(route('admin.tasks.show', $picTask))->assertOk()->assertSee('Mode Pantauan');
+        $this->actingAs($adminA)->get(route('admin.tasks.show', $adminBTask))->assertOk()->assertSee('Mode Pantauan');
+
+        // Edit & Review wajib 403 Forbidden
+        $this->actingAs($adminA)->get(route('admin.tasks.edit', $picTask))->assertForbidden();
+        $this->actingAs($adminA)->put(route('admin.tasks.update', $picTask), [
+            'title' => 'Coba Ubah Tugas PIC',
+            'deadline_at' => '2026-11-28 17:00',
+        ])->assertForbidden();
+        $this->actingAs($adminA)->post(route('admin.tasks.reviews.store', $picTask), [
+            'decision' => 'accepted',
+        ])->assertForbidden();
+
+        $this->actingAs($adminA)->get(route('admin.tasks.edit', $adminBTask))->assertForbidden();
+        $this->actingAs($adminA)->post(route('admin.tasks.reviews.store', $adminBTask), [
+            'decision' => 'accepted',
+        ])->assertForbidden();
+
+        // Filter scope=mine di /admin/tasks hanya menampilkan tugas buatan Admin A
+        $mineResponse = $this->actingAs($adminA)->get(route('admin.tasks.index', ['scope' => 'mine']));
+        $mineResponse->assertOk();
+        $this->assertSame(
+            ['Audit Data Magang oleh Admin A v2'],
+            $mineResponse->viewData('tasks')->pluck('title')->all()
+        );
     }
 
     public function test_intern_task_kpi_cards_filter_accurately_and_respect_intern_scoping(): void

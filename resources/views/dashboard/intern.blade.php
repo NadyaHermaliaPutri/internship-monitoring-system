@@ -360,7 +360,7 @@
                 @if ($internDashboard['upcoming_tasks']->isEmpty())
                     <div class="p-8 text-center space-y-2">
                         <p class="text-xs font-bold text-slate-600">Tidak ada tugas aktif saat ini</p>
-                        <p class="text-[11px] text-slate-400">Tugas baru dari PIC Pembimbing akan otomatis muncul di sini.</p>
+                        <p class="text-[11px] text-slate-400">Tugas baru yang diberikan akan otomatis muncul di sini.</p>
                     </div>
                 @else
                     <!-- Tabel Data Tugas Asli -->

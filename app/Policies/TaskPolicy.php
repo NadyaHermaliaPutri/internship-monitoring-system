@@ -43,20 +43,20 @@ class TaskPolicy
     }
 
     /**
-     * Hanya PIC aktif yang dapat membuat tugas baru.
+     * PIC aktif dan Admin aktif dapat membuat tugas baru.
      */
     public function create(User $user): bool
     {
-        return $user->is_active && $user->isPic();
+        return $user->is_active && ($user->isPic() || $user->isAdmin());
     }
 
     /**
-     * Hanya PIC pembuat tugas yang aktif yang boleh mengedit tugas/deadline,
-     * dan hanya selama status tugas belum accepted.
+     * Hanya pembuat tugas (pic_user_id === user->id, baik PIC maupun Admin) yang aktif
+     * yang boleh mengedit tugas/deadline, dan hanya selama status tugas belum accepted.
      */
     public function update(User $user, Task $task): bool
     {
-        if (! $user->is_active || ! $user->isPic()) {
+        if (! $user->is_active || ! ($user->isPic() || $user->isAdmin())) {
             return false;
         }
 
@@ -101,13 +101,12 @@ class TaskPolicy
     }
 
     /**
-     * Hanya PIC aktif yang merupakan penanggung jawab tugas (pic_user_id === user->id)
-     * yang boleh melakukan review, dan hanya ketika status tugas adalah submitted atau resubmitted.
-     * Peserta, PIC lain, dan Admin ditolak (403 Forbidden).
+     * Hanya pembuat tugas (pic_user_id === user->id, baik PIC maupun Admin) yang aktif
+     * yang boleh melakukan review submission. PIC lain, Admin lain, dan Peserta ditolak (403 Forbidden).
      */
     public function review(User $user, Task $task): bool
     {
-        if (! $user->is_active || ! $user->isPic()) {
+        if (! $user->is_active || ! ($user->isPic() || $user->isAdmin())) {
             return false;
         }
 

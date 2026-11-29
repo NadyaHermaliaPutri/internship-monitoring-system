@@ -53,7 +53,7 @@ class HeaderNotificationService
         $computedItems = match ($user->role) {
             'intern' => $this->forIntern($user),
             'pic' => $this->forPic($user),
-            'admin' => $this->forAdmin(),
+            'admin' => $this->forAdmin($user),
             default => [],
         };
 
@@ -79,7 +79,6 @@ class HeaderNotificationService
         if (Schema::hasTable('tasks')) {
             // 1. Tugas perlu revisi
             $revisionTasks = Task::query()
-                ->with('pic:id,name')
                 ->where('intern_user_id', $intern->id)
                 ->where('status', TaskStatus::RevisionRequested->value)
                 ->orderByDesc('updated_at')
@@ -90,7 +89,7 @@ class HeaderNotificationService
                 $items[] = [
                     'type' => 'danger',
                     'title' => 'Tugas Perlu Revisi',
-                    'message' => sprintf('"%s" diminta revisi oleh %s.', $task->title, $task->pic?->name ?? 'PIC'),
+                    'message' => sprintf('Tugas "%s" perlu direvisi.', $task->title),
                     'url' => route('intern.tasks.show', $task),
                     'meta' => $task->deadline_at
                         ? 'Deadline: '.$task->deadline_at->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i')
@@ -100,7 +99,6 @@ class HeaderNotificationService
 
             // 2. Tugas aktif yang overdue, mendekati deadline (<= 24 jam), atau baru ditugaskan (assigned)
             $activeTasks = Task::query()
-                ->with('pic:id,name')
                 ->where('intern_user_id', $intern->id)
                 ->where('status', '!=', TaskStatus::Accepted->value)
                 ->orderByRaw('CASE WHEN deadline_at IS NULL THEN 1 ELSE 0 END, deadline_at ASC')
@@ -120,7 +118,7 @@ class HeaderNotificationService
                     $items[] = [
                         'type' => 'danger',
                         'title' => 'Tugas Melewati Deadline',
-                        'message' => sprintf('"%s" dari %s sudah melewati batas waktu.', $task->title, $task->pic?->name ?? 'PIC'),
+                        'message' => sprintf('Tugas "%s" sudah melewati batas waktu.', $task->title),
                         'url' => route('intern.tasks.show', $task),
                         'meta' => 'Overdue • '.$task->deadline_at?->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i'),
                     ];
@@ -128,15 +126,15 @@ class HeaderNotificationService
                     $items[] = [
                         'type' => 'warning',
                         'title' => 'Mendekati Deadline',
-                        'message' => sprintf('"%s" harus dikumpulkan sebelum %s.', $task->title, $task->deadline_at?->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i')),
+                        'message' => sprintf('Tugas "%s" harus dikumpulkan sebelum %s.', $task->title, $task->deadline_at?->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i')),
                         'url' => route('intern.tasks.show', $task),
                         'meta' => 'Kurang dari 24 jam',
                     ];
                 } elseif ($task->status === TaskStatus::Assigned) {
                     $items[] = [
                         'type' => 'info',
-                        'title' => 'Tugas Baru dari PIC',
-                        'message' => sprintf('%s memberikan tugas baru "%s".', $task->pic?->name ?? 'PIC', $task->title),
+                        'title' => 'Tugas Baru',
+                        'message' => sprintf('Tugas baru "%s" telah diberikan.', $task->title),
                         'url' => route('intern.tasks.show', $task),
                         'meta' => $task->deadline_at
                             ? 'Deadline: '.$task->deadline_at->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i')
@@ -224,9 +222,57 @@ class HeaderNotificationService
     /**
      * @return array<int, array{type: string, title: string, message: string, url: string, meta: ?string}>
      */
-    private function forAdmin(): array
+    private function forAdmin(User $admin): array
     {
         $items = [];
+
+        if (Schema::hasTable('tasks')) {
+            // Tugas buatan Admin ini yang menunggu review
+            $adminTasksAwaitingReview = Task::query()
+                ->with('intern:id,name')
+                ->where('pic_user_id', $admin->id)
+                ->whereIn('status', [TaskStatus::Submitted->value, TaskStatus::Resubmitted->value])
+                ->orderByDesc('updated_at')
+                ->limit(5)
+                ->get();
+
+            foreach ($adminTasksAwaitingReview as $task) {
+                $items[] = [
+                    'type' => 'warning',
+                    'title' => 'Menunggu Review Tugas Anda',
+                    'message' => sprintf('%s mengumpulkan tugas "%s".', $task->intern?->name ?? 'Peserta', $task->title),
+                    'url' => route('admin.tasks.show', $task),
+                    'meta' => $task->status->label(),
+                ];
+            }
+        }
+
+        if (Schema::hasTable('logbooks')) {
+            // Logbook manual Mandiri atau yang ditujukan langsung ke Admin ini yang menunggu review
+            $adminPendingLogbooks = Logbook::query()
+                ->with('intern:id,name')
+                ->manual()
+                ->where('status', LogbookStatus::Pending->value)
+                ->where(function ($q) use ($admin) {
+                    $q->whereNull('target_pic_user_id')
+                        ->orWhere('target_pic_user_id', $admin->id);
+                })
+                ->orderByDesc('log_date')
+                ->orderByDesc('id')
+                ->limit(5)
+                ->get()
+                ->filter(fn (Logbook $logbook) => $logbook->canBeReviewedBy($admin));
+
+            foreach ($adminPendingLogbooks as $logbook) {
+                $items[] = [
+                    'type' => 'info',
+                    'title' => 'Menunggu Review Logbook',
+                    'message' => sprintf('%s menyelesaikan logbook "%s".', $logbook->intern?->name ?? 'Peserta', $logbook->title),
+                    'url' => route('admin.logbooks.show', $logbook),
+                    'meta' => $logbook->log_date->translatedFormat('d M Y'),
+                ];
+            }
+        }
 
         if (Schema::hasTable('leave_requests')) {
             $pendingLeaves = LeaveRequest::query()

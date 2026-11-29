@@ -72,7 +72,7 @@
                         </span>
                     @elseif ($logbook->targetPic)
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            PIC: {{ $logbook->targetPic->name }}
+                            {{ $logbook->targetPic->role === 'admin' ? 'Admin' : 'PIC' }}: {{ $logbook->targetPic->name }}
                         </span>
                     @else
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
@@ -232,22 +232,34 @@
 
     </div>
 
-    {{-- PANEL REVIEW & APPROVAL LOGBOOK OLEH PIC (HANYA UNTUK LOGBOOK MANUAL BERSTATUS PENDING) --}}
+    {{-- Info Mode Pantauan Read-Only untuk Admin pada Logbook Tujuan PIC/Admin Lain --}}
+    @if ($user->isAdmin() && $logbook->isManual() && ! $user->can('review', $logbook) && $logbook->target_pic_user_id !== null && $logbook->target_pic_user_id !== $user->id)
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 text-xs flex flex-wrap items-center justify-between gap-2">
+            <p>
+                Logbook ini ditujukan kepada <strong>{{ $logbook->targetPic?->name ?? 'PIC' }}</strong> — mode pantauan (<em>read-only</em>), hanya pemberi tugas tujuan yang dapat me-review.
+            </p>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/70 text-slate-700">
+                Mode Pantauan
+            </span>
+        </div>
+    @endif
+
+    {{-- PANEL REVIEW & APPROVAL LOGBOOK OLEH PIC / ADMIN BERWENANG --}}
     @can('review', $logbook)
         <div class="bg-white rounded-2xl border-2 border-amber-300 shadow-xs p-6 sm:p-8 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                 <div>
-                    <h3 class="text-base font-bold text-[#015987]">Panel Verifikasi &amp; Review Logbook PIC</h3>
+                    <h3 class="text-base font-bold text-[#015987]">Panel Verifikasi &amp; Review Logbook</h3>
                     <p class="text-xs text-slate-500 mt-0.5">
                         Berikan keputusan terhadap catatan aktivitas harian peserta: <strong>Setujui Logbook (Approved)</strong> atau <strong>Minta Revisi</strong>.
                     </p>
                 </div>
                 <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                    Menunggu Keputusan PIC
+                    Menunggu Keputusan
                 </span>
             </div>
 
-            <form method="POST" action="{{ route('pic.logbooks.review', $logbook) }}" class="space-y-4">
+            <form method="POST" action="{{ route($rolePrefix . '.logbooks.review', $logbook) }}" class="space-y-4">
                 @csrf
 
                 <div>
