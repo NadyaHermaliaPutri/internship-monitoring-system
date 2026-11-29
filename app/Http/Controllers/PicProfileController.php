@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PicProfile;
 use App\Models\User;
+use App\Services\AuditLogService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,14 +62,24 @@ class PicProfileController extends Controller
             'name.max'      => 'Nama PIC maksimal 150 karakter.',
         ]);
 
+        $oldValues = [
+            'name'            => $user->name,
+            'has_pic_profile' => (bool) $user->picProfile,
+        ];
+
         $user->update([
             'name' => $validated['name'],
         ]);
 
-        $user->picProfile()->updateOrCreate(
+        $profile = $user->picProfile()->updateOrCreate(
             ['user_id' => $user->id],
             []
         );
+
+        AuditLogService::record('pic_profile.updated', $profile, $oldValues, [
+            'name'            => $user->name,
+            'has_pic_profile' => true,
+        ]);
 
         return redirect()
             ->route('admin.pic-profiles.index')

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
@@ -112,6 +113,9 @@ Route::middleware('auth')->group(function () {
         // Pengelolaan Profil Khusus PIC (Pembimbing)
         Route::get('pic-profiles', [PicProfileController::class, 'index'])->name('pic-profiles.index');
         Route::put('pic-profiles/{user}', [PicProfileController::class, 'update'])->name('pic-profiles.update');
+
+        // Audit Log Sistem (Append-Only / Read-Only)
+        Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
 
         // Modul 2 & 3 (Admin)
         Route::prefix('kalender')->name('calendar.')->group(function () {

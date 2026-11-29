@@ -28,12 +28,12 @@
                     <span class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#015987] truncate">{{ $adminSummary['total_active_interns'] }}</span>
                     <span class="text-xs text-slate-500 font-medium">Peserta</span>
                 </div>
-                <div class="flex items-center justify-between mt-1.5 text-[11px]">
-                    <span class="font-semibold text-sky-600 flex items-center gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
-                        Aktif Terdaftar
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
+                    <span class="font-semibold text-sky-600 flex items-center gap-1 min-w-0 truncate">
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-500 flex-shrink-0"></span>
+                        <span class="truncate">Aktif Terdaftar</span>
                     </span>
-                    <a href="{{ route('admin.users.index', ['role' => 'intern']) }}" class="text-[#015987] font-semibold hover:underline">
+                    <a href="{{ route('admin.intern-profiles.index') }}" class="text-[#015987] font-semibold hover:underline flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
                         Lihat Data &rsaquo;
                     </a>
                 </div>
@@ -55,10 +55,15 @@
                     <span class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#015987] truncate">{{ $adminSummary['total_present'] }}</span>
                     <span class="text-xs text-slate-500 font-medium">dari {{ $adminSummary['total_active_interns'] }} Peserta</span>
                 </div>
-                <p class="text-[11px] font-semibold text-teal-600 mt-1.5 flex items-center gap-1 truncate">
-                    <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
-                    {{ $adminSummary['on_time_count'] }} Tepat Waktu &bull; {{ $adminSummary['late_count'] }} Terlambat
-                </p>
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
+                    <span class="font-semibold text-teal-600 flex items-center gap-1 min-w-0 truncate">
+                        <span class="w-1.5 h-1.5 rounded-full bg-teal-500 flex-shrink-0"></span>
+                        <span class="truncate">{{ $adminSummary['on_time_count'] }} Tepat Waktu &bull; {{ $adminSummary['late_count'] }} Terlambat</span>
+                    </span>
+                    <a href="{{ route('admin.attendance.index', ['date' => $adminSummary['date'] ?? now()->toDateString()]) }}" class="text-[#015987] font-semibold hover:underline flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                        Lihat Data &rsaquo;
+                    </a>
+                </div>
             </div>
         </div>
 
@@ -77,13 +82,13 @@
                     <span class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#015987] truncate">{{ $taskSummary['awaiting_review'] }}</span>
                     <span class="text-xs text-slate-500 font-medium">Tugas</span>
                 </div>
-                <div class="flex items-center justify-between mt-1.5 text-[11px]">
-                    <span class="font-semibold text-indigo-600 flex items-center gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                        {{ $taskSummary['in_progress'] }} Sedang Dikerjakan
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
+                    <span class="font-semibold text-indigo-600 flex items-center gap-1 min-w-0 truncate">
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 flex-shrink-0"></span>
+                        <span class="truncate">{{ $taskSummary['in_progress'] }} Sedang Dikerjakan</span>
                     </span>
-                    <a href="{{ route('admin.tasks.index') }}" class="text-[#015987] font-semibold hover:underline">
-                        Daftar &rsaquo;
+                    <a href="{{ route('admin.logbooks.index') }}" class="text-[#015987] font-semibold hover:underline flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                        Lihat Data &rsaquo;
                     </a>
                 </div>
             </div>
@@ -104,14 +109,21 @@
                     <span class="text-xl sm:text-2xl lg:text-3xl font-extrabold truncate {{ $ewsSummary['total_warning_count'] > 0 ? 'text-rose-600' : 'text-[#015987]' }}">{{ $ewsSummary['total_warning_count'] }}</span>
                     <span class="text-xs text-slate-500 font-medium">Sinyal</span>
                 </div>
-                <p class="text-[11px] font-semibold {{ $ewsSummary['total_warning_count'] > 0 ? 'text-rose-600' : 'text-emerald-600' }} mt-1.5 flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full {{ $ewsSummary['total_warning_count'] > 0 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500' }}"></span>
-                    @if($ewsSummary['total_warning_count'] > 0)
-                        {{ $ewsSummary['unsubmitted_attendance_count'] }} Presensi &bull; {{ $ewsSummary['missing_logbook_count'] }} Logbook &bull; {{ $ewsSummary['overdue_tasks_count'] }} Tugas
-                    @else
-                        Kondisi Seluruh Peserta Tertib
-                    @endif
-                </p>
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
+                    <span class="font-semibold {{ $ewsSummary['total_warning_count'] > 0 ? 'text-rose-600' : 'text-emerald-600' }} flex items-center gap-1 min-w-0 truncate">
+                        <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $ewsSummary['total_warning_count'] > 0 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500' }}"></span>
+                        <span class="truncate">
+                            @if($ewsSummary['total_warning_count'] > 0)
+                                {{ $ewsSummary['unsubmitted_attendance_count'] }} Presensi &bull; {{ $ewsSummary['missing_logbook_count'] }} Logbook &bull; {{ $ewsSummary['overdue_tasks_count'] }} Tugas
+                            @else
+                                Kondisi Seluruh Peserta Tertib
+                            @endif
+                        </span>
+                    </span>
+                    <a href="{{ route('admin.ews.index') }}" class="text-[#015987] font-semibold hover:underline flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                        Lihat Data &rsaquo;
+                    </a>
+                </div>
             </div>
         </div>
 
