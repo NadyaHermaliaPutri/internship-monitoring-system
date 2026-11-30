@@ -61,7 +61,7 @@ class UpdateLogbookRequest extends FormRequest
                 Rule::exists('tasks', 'id')->where('intern_user_id', $internId),
             ],
             'target_pic_user_id' => [
-                'nullable',
+                'required',
                 'integer',
                 Rule::exists('users', 'id')->where(function ($query) {
                     $query->whereIn('role', ['pic', 'admin'])->where('is_active', true);

@@ -37,7 +37,16 @@ class LogbookTest extends TestCase
     public function test_intern_can_create_multiple_manual_logbooks_on_the_same_day(): void
     {
         $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        // 0. Tanpa memilih pemberi tugas (target_pic_user_id kosong) -> wajib ditolak 422
+        $this->actingAs($intern)->postJson(route('intern.logbooks.store'), [
+            'log_date' => '2026-11-18',
+            'target_pic_user_id' => '',
+            'title' => 'Logbook Tanpa Pemberi Tugas',
+            'result' => 'Hasil sementara.',
+        ])->assertStatus(422)->assertJsonValidationErrors('target_pic_user_id');
 
         // 1. Logbook dengan PIC tujuan -> dimulai sebagai Sedang Dikerjakan & status null (belum masuk antrian review PIC)
         $response1 = $this->actingAs($intern)->post(route('intern.logbooks.store'), [
@@ -50,10 +59,10 @@ class LogbookTest extends TestCase
 
         $response1->assertRedirect(route('intern.logbooks.index'));
 
-        // 2. Logbook Mandiri / Umum (tanpa PIC) -> dimulai sebagai Sedang Dikerjakan & status null
+        // 2. Logbook dengan Admin tujuan -> dimulai sebagai Sedang Dikerjakan & status null
         $response2 = $this->actingAs($intern)->post(route('intern.logbooks.store'), [
             'log_date' => '2026-11-18',
-            'target_pic_user_id' => '',
+            'target_pic_user_id' => $admin->id,
             'title' => 'Integrasi Validasi Form Request',
             'activity_description' => 'Menambahkan validasi batas tanggal mundur 7 hari pada form request.',
             'result' => 'Validasi lulus unit test.',
@@ -72,24 +81,26 @@ class LogbookTest extends TestCase
         ]);
         $this->assertDatabaseHas('logbooks', [
             'intern_user_id' => $intern->id,
-            'target_pic_user_id' => null,
+            'target_pic_user_id' => $admin->id,
             'title' => 'Integrasi Validasi Form Request',
             'source' => LogbookSource::Manual->value,
             'activity_status' => LogbookActivityStatus::SedangDikerjakan->value,
             'status' => null,
         ]);
 
-        // EWS harian tetap menghitung KEDUA logbook manual (baik yang memilih PIC maupun Mandiri)
+        // EWS harian tetap menghitung KEDUA logbook manual (baik yang memilih PIC maupun Admin)
         $this->assertSame(2, Logbook::query()->forEwsFulfillment($intern->id, '2026-11-18')->count());
     }
 
     public function test_intern_cannot_create_logbook_for_future_date_or_older_than_max_backdate_days(): void
     {
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
         // Tanggal masa depan (besok)
         $futureResponse = $this->actingAs($intern)->post(route('intern.logbooks.store'), [
             'log_date' => '2026-11-19',
+            'target_pic_user_id' => $pic->id,
             'title' => 'Kegiatan Besok',
             'activity_description' => 'Mencoba mengisi kegiatan untuk besok hari.',
             'result' => 'Draft hasil besok',
@@ -99,6 +110,7 @@ class LogbookTest extends TestCase
         // Lebih dari 7 hari ke belakang (8 hari lalu: 2026-11-10)
         $tooOldResponse = $this->actingAs($intern)->post(route('intern.logbooks.store'), [
             'log_date' => '2026-11-10',
+            'target_pic_user_id' => $pic->id,
             'title' => 'Kegiatan 8 Hari Lalu',
             'activity_description' => 'Mencoba mengisi kegiatan yang sudah lewat batas 7 hari.',
             'result' => 'Draft hasil 8 hari lalu',
@@ -108,6 +120,7 @@ class LogbookTest extends TestCase
         // Tepat 7 hari ke belakang (2026-11-11) -> Diizinkan
         $validBackdateResponse = $this->actingAs($intern)->post(route('intern.logbooks.store'), [
             'log_date' => '2026-11-11',
+            'target_pic_user_id' => $pic->id,
             'title' => 'Kegiatan 7 Hari Lalu',
             'activity_description' => 'Mengisi kegiatan tepat pada batas 7 hari ke belakang.',
             'result' => 'Hasil 7 hari lalu selesai',
@@ -161,6 +174,7 @@ class LogbookTest extends TestCase
 
         $response = $this->actingAs($intern)->put(route('intern.logbooks.update', $logbook), [
             'log_date' => '2026-11-17',
+            'target_pic_user_id' => $pic->id,
             'title' => 'Judul Setelah Revisi',
             'activity_description' => 'Deskripsi lengkap setelah diperbaiki sesuai catatan PIC.',
             'result' => 'Lulus 12 skenario pengujian',
@@ -336,11 +350,13 @@ class LogbookTest extends TestCase
 
     public function test_intern_can_create_and_update_logbook_without_activity_description_and_it_autofills_from_title(): void
     {
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
         $storeResponse = $this->actingAs($intern)->post(route('intern.logbooks.store'), [
             '_modal' => 'create',
             'log_date' => '2026-11-18',
+            'target_pic_user_id' => $pic->id,
             'title' => 'Menyusun dokumentasi endpoint presensi',
             'result' => 'Dokumentasi selesai direview',
         ]);
@@ -354,6 +370,7 @@ class LogbookTest extends TestCase
 
         $updateResponse = $this->actingAs($intern)->put(route('intern.logbooks.update', $logbook), [
             'log_date' => '2026-11-18',
+            'target_pic_user_id' => $pic->id,
             'title' => 'Menyusun dokumentasi endpoint presensi v2',
             'result' => 'Revisi dokumentasi selesai',
         ]);
@@ -407,12 +424,14 @@ class LogbookTest extends TestCase
     public function test_manual_logbook_requires_result_text_or_evidence_screenshot(): void
     {
         Storage::fake('local_private');
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
         // 1. Tanpa result DAN tanpa evidence_file -> ditolak (422 / session errors)
         $this->actingAs($intern)
             ->postJson(route('intern.logbooks.store'), [
                 'log_date' => '2026-11-18',
+                'target_pic_user_id' => $pic->id,
                 'title' => 'Kegiatan tanpa hasil sama sekali',
             ])
             ->assertStatus(422)
@@ -422,6 +441,7 @@ class LogbookTest extends TestCase
         $this->actingAs($intern)
             ->post(route('intern.logbooks.store'), [
                 'log_date' => '2026-11-18',
+                'target_pic_user_id' => $pic->id,
                 'title' => 'Kegiatan dengan teks hasil saja',
                 'result' => 'Dokumentasi API selesai disusun.',
             ])
@@ -432,6 +452,7 @@ class LogbookTest extends TestCase
         $this->actingAs($intern)
             ->post(route('intern.logbooks.store'), [
                 'log_date' => '2026-11-18',
+                'target_pic_user_id' => $pic->id,
                 'title' => 'Kegiatan dengan screenshot saja',
                 'evidence_file' => UploadedFile::fake()->image('bukti-kerja.png', 800, 600),
             ])
@@ -442,6 +463,7 @@ class LogbookTest extends TestCase
         $this->actingAs($intern)
             ->post(route('intern.logbooks.store'), [
                 'log_date' => '2026-11-18',
+                'target_pic_user_id' => $pic->id,
                 'title' => 'Kegiatan dengan teks dan screenshot',
                 'result' => 'PR #45 sudah di-merge.',
                 'evidence_file' => UploadedFile::fake()->image('pr-merged.jpg', 640, 480),
@@ -457,12 +479,14 @@ class LogbookTest extends TestCase
         Storage::fake('local_private');
         Storage::fake('public');
 
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
         // 1. File non-gambar (PDF) -> ditolak 422
         $this->actingAs($intern)
             ->postJson(route('intern.logbooks.store'), [
                 'log_date' => '2026-11-18',
+                'target_pic_user_id' => $pic->id,
                 'title' => 'Upload file bukan gambar',
                 'evidence_file' => UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'),
             ])
@@ -473,6 +497,7 @@ class LogbookTest extends TestCase
         $this->actingAs($intern)
             ->postJson(route('intern.logbooks.store'), [
                 'log_date' => '2026-11-18',
+                'target_pic_user_id' => $pic->id,
                 'title' => 'Upload gambar terlalu besar',
                 'evidence_file' => UploadedFile::fake()->image('terlalu-besar.png')->size(6000),
             ])
@@ -483,6 +508,7 @@ class LogbookTest extends TestCase
         $this->actingAs($intern)
             ->post(route('intern.logbooks.store'), [
                 'log_date' => '2026-11-18',
+                'target_pic_user_id' => $pic->id,
                 'title' => 'Slicing modal logbook',
                 'evidence_file' => UploadedFile::fake()->image('bukti-v1.png', 640, 480),
             ])
@@ -501,6 +527,7 @@ class LogbookTest extends TestCase
         $this->actingAs($intern)
             ->put(route('intern.logbooks.update', $logbook), [
                 'log_date' => '2026-11-18',
+                'target_pic_user_id' => $pic->id,
                 'title' => 'Slicing modal logbook v2',
                 'evidence_file' => UploadedFile::fake()->image('bukti-v2.png', 640, 480),
             ])
@@ -851,7 +878,9 @@ class LogbookTest extends TestCase
         $this->assertSame(LogbookStatus::Pending, $mandiriInProgress->status);
         $this->assertSame('Menunggu Review', $mandiriInProgress->displayStatusBadge()['label']);
 
-        // 5. Mengubah target pada logbook Selesai (Mandiri <-> PIC): tetap Pending agar masuk review tujuan baru
+        // 5. Mengubah target pada logbook Selesai (PIC <-> Admin) tetap Pending; mengosongkan target_pic_user_id ditolak validasi
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
         $this->actingAs($intern)->put(route('intern.logbooks.update', $mandiriInProgress), [
             'log_date' => '2026-11-18',
             'target_pic_user_id' => $pic->id,
@@ -864,13 +893,20 @@ class LogbookTest extends TestCase
 
         $this->actingAs($intern)->put(route('intern.logbooks.update', $mandiriInProgress), [
             'log_date' => '2026-11-18',
-            'target_pic_user_id' => '',
+            'target_pic_user_id' => $admin->id,
             'title' => 'Belajar dokumentasi Laravel Mandiri',
-            'result' => 'Dikembalikan menjadi catatan mandiri untuk review Admin.',
+            'result' => 'Dialihkan ke Admin untuk review.',
         ])->assertRedirect(route('intern.logbooks.show', $mandiriInProgress));
 
-        $this->assertNull($mandiriInProgress->fresh()->target_pic_user_id);
+        $this->assertSame($admin->id, $mandiriInProgress->fresh()->target_pic_user_id);
         $this->assertSame(LogbookStatus::Pending, $mandiriInProgress->fresh()->status);
+
+        $this->actingAs($intern)->putJson(route('intern.logbooks.update', $mandiriInProgress), [
+            'log_date' => '2026-11-18',
+            'target_pic_user_id' => '',
+            'title' => 'Belajar dokumentasi Laravel Mandiri',
+            'result' => 'Coba kosongkan pemberi tugas.',
+        ])->assertStatus(422)->assertJsonValidationErrors('target_pic_user_id');
 
         // 6. Tidak bisa ditandai Selesai dua kali (403)
         $this->actingAs($intern)->patch(route('intern.logbooks.complete', $picTargetedInProgress))->assertForbidden();

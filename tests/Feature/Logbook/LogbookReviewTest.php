@@ -324,18 +324,23 @@ class LogbookReviewTest extends TestCase
         $this->actingAs($picA)->get(route('pic.logbooks.index'))->assertOk()->assertDontSee('Mengerjakan Slicing UI Tugas PIC B');
         $this->actingAs($picA)->get(route('pic.logbooks.show', $logbookForPicB))->assertForbidden();
 
-        // 3. Peserta membuat logbook Mandiri / Umum (tanpa PIC) -> awalnya Sedang Dikerjakan (null), setelah Selesai menjadi Pending (review Admin) & TIDAK muncul di PIC
-        $this->actingAs($intern)->post(route('intern.logbooks.store'), [
+        // 3. Submit logbook baru tanpa pemberi tugas ditolak 422; data Mandiri lama di DB (target_pic_user_id = null) tetap aman tampil di Intern & Admin & terisolasi dari PIC
+        $this->actingAs($intern)->postJson(route('intern.logbooks.store'), [
             'log_date' => '2026-11-20',
             'target_pic_user_id' => '',
+            'title' => 'Coba Submit Tanpa Tujuan',
+            'result' => 'Harus ditolak validasi.',
+        ])->assertStatus(422)->assertJsonValidationErrors('target_pic_user_id');
+
+        $mandiriLogbook = Logbook::factory()->create([
+            'intern_user_id' => $intern->id,
+            'target_pic_user_id' => null,
+            'log_date' => '2026-11-20',
             'title' => 'Townhall & Belajar Mandiri',
             'result' => 'Ringkasan catatan townhall selesai.',
-        ])->assertRedirect(route('intern.logbooks.index'));
-
-        $mandiriLogbook = Logbook::where('title', 'Townhall & Belajar Mandiri')->firstOrFail();
-        $this->assertNull($mandiriLogbook->target_pic_user_id);
-        $this->assertSame(LogbookActivityStatus::SedangDikerjakan, $mandiriLogbook->activity_status);
-        $this->assertNull($mandiriLogbook->status);
+            'activity_status' => LogbookActivityStatus::SedangDikerjakan,
+            'status' => null,
+        ]);
 
         $this->actingAs($intern)->patch(route('intern.logbooks.complete', $mandiriLogbook))->assertRedirect();
         $mandiriLogbook->refresh();
@@ -351,7 +356,7 @@ class LogbookReviewTest extends TestCase
         $this->actingAs($picA)->get(route('pic.logbooks.show', $mandiriLogbook))->assertForbidden();
         $this->actingAs($picB)->get(route('pic.logbooks.show', $mandiriLogbook))->assertForbidden();
 
-        // EWS logbook harian tetap menghitung keduanya (yang memilih PIC + Mandiri)
+        // EWS logbook harian tetap menghitung keduanya (yang memilih PIC + data Mandiri lama)
         $this->assertSame(2, Logbook::query()->forEwsFulfillment($intern->id, '2026-11-20')->count());
     }
 
@@ -363,14 +368,16 @@ class LogbookReviewTest extends TestCase
         $picB = User::factory()->create(['role' => 'pic', 'is_active' => true]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
-        // 1. Logbook Mandiri -> setelah Selesai menjadi pending, HANYA Admin yang boleh me-review (PIC ditolak 403)
-        $this->actingAs($intern)->post(route('intern.logbooks.store'), [
+        // 1. Data logbook Mandiri lama (target_pic_user_id = null) -> setelah Selesai menjadi pending, HANYA Admin yang boleh me-review (PIC ditolak 403)
+        $mandiri = Logbook::factory()->create([
+            'intern_user_id' => $intern->id,
+            'target_pic_user_id' => null,
             'log_date' => '2026-11-20',
-            'target_pic_user_id' => '',
             'title' => 'Logbook Mandiri Review Admin',
             'result' => 'Dokumentasi internal selesai.',
-        ])->assertRedirect(route('intern.logbooks.index'));
-        $mandiri = Logbook::where('title', 'Logbook Mandiri Review Admin')->firstOrFail();
+            'activity_status' => LogbookActivityStatus::SedangDikerjakan,
+            'status' => null,
+        ]);
         $this->actingAs($intern)->patch(route('intern.logbooks.complete', $mandiri))->assertRedirect();
 
         $this->actingAs($picA)->post(route('pic.logbooks.review', $mandiri), [
