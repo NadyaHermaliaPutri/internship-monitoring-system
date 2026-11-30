@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use App\Models\PicAssignment;
+use App\Models\Task;
 use App\Models\User;
 use App\Services\AuditLogService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -11,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -88,6 +91,46 @@ class UserController extends Controller
 
         // Urutkan berdasarkan ID/terbaru dan paginasi
         $users = $query->latest()->paginate(10)->withQueryString();
+
+        // Hitung jumlah peserta magang unik (role = intern) yang dibimbing tiap PIC
+        // dari relasi pic_assignments aktif maupun penugasan pada tabel tasks
+        $picIds = $users->getCollection()->where('role', 'pic')->pluck('id')->all();
+        $supervisedInternSets = [];
+
+        if (! empty($picIds)) {
+            if (Schema::hasTable('pic_assignments')) {
+                $assignments = PicAssignment::query()
+                    ->active()
+                    ->whereIn('pic_user_id', $picIds)
+                    ->whereHas('intern', fn ($q) => $q->where('role', 'intern'))
+                    ->get(['pic_user_id', 'intern_user_id']);
+
+                foreach ($assignments as $assignment) {
+                    $supervisedInternSets[$assignment->pic_user_id][$assignment->intern_user_id] = true;
+                }
+            }
+
+            if (Schema::hasTable('tasks')) {
+                $taskAssignments = Task::query()
+                    ->whereIn('pic_user_id', $picIds)
+                    ->whereHas('intern', fn ($q) => $q->where('role', 'intern'))
+                    ->distinct()
+                    ->get(['pic_user_id', 'intern_user_id']);
+
+                foreach ($taskAssignments as $taskAssignment) {
+                    $supervisedInternSets[$taskAssignment->pic_user_id][$taskAssignment->intern_user_id] = true;
+                }
+            }
+        }
+
+        $users->getCollection()->transform(function (User $user) use ($supervisedInternSets) {
+            $user->setAttribute(
+                'supervised_interns_count',
+                $user->isPic() ? count($supervisedInternSets[$user->id] ?? []) : 0
+            );
+
+            return $user;
+        });
 
         return view('admin.users.index', compact('users', 'stats', 'tab'));
     }

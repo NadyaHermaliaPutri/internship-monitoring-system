@@ -166,7 +166,7 @@
         </div>
 
         <!-- Tabel Data -->
-        <div class="overflow-x-auto">
+        <div class="w-full overflow-x-auto">
             <table class="w-full min-w-[840px] text-left border-collapse">
                 <thead>
                     <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -291,7 +291,7 @@
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
         @keydown.escape.window="closeDetail()"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+        class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs"
         style="display: none;"
     >
         <div
@@ -338,7 +338,7 @@
                         </div>
                         <div class="p-4">
                             <template x-if="selectedLog.old_values && Object.keys(selectedLog.old_values).length > 0">
-                                <pre class="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words leading-relaxed" x-text="formatJson(selectedLog.old_values)"></pre>
+                                <pre class="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words overflow-x-auto leading-relaxed" x-text="formatJson(selectedLog.old_values)"></pre>
                             </template>
                             <template x-if="!selectedLog.old_values || Object.keys(selectedLog.old_values).length === 0">
                                 <p class="text-xs italic text-slate-400">Tidak ada data sebelumnya (rekaman baru / null).</p>
@@ -353,7 +353,7 @@
                         </div>
                         <div class="p-4">
                             <template x-if="selectedLog.new_values && Object.keys(selectedLog.new_values).length > 0">
-                                <pre class="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words leading-relaxed" x-text="formatJson(selectedLog.new_values)"></pre>
+                                <pre class="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words overflow-x-auto leading-relaxed" x-text="formatJson(selectedLog.new_values)"></pre>
                             </template>
                             <template x-if="!selectedLog.new_values || Object.keys(selectedLog.new_values).length === 0">
                                 <p class="text-xs italic text-slate-400">Tidak ada data baru (null).</p>

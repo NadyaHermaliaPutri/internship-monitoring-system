@@ -30,6 +30,12 @@
             font-family: 'Plus Jakarta Sans', sans-serif;
         }
 
+        html, body {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
         body {
             background-color: #eef4f8;
             min-height: 100vh;
@@ -262,22 +268,40 @@
 
         /* ================= RESPONSIF LAYAR KECIL ================= */
         @media (max-width: 768px) {
+            body {
+                padding: 1rem;
+            }
+
             .login-wrapper {
                 grid-template-columns: 1fr;
                 border-radius: 20px;
                 max-width: 440px;
+                min-height: auto;
             }
 
             .left-panel {
-                padding: 2.25rem 1.5rem;
+                padding: 1.5rem 1.25rem;
+            }
+
+            .brand-logo-icon {
+                height: 3.5rem;
+                margin-bottom: 0.5rem;
+            }
+
+            .brand-title {
+                font-size: 1.35rem;
             }
 
             .illustration-section {
                 display: none;
             }
 
+            .copyright-text {
+                display: none;
+            }
+
             .right-panel {
-                padding: 2.5rem 1.75rem;
+                padding: 1.75rem 1.25rem;
             }
         }
     </style>
