@@ -81,7 +81,7 @@
     </style>
     @stack('styles')
 </head>
-<body x-data="{ mobileSidebarOpen: false }" @keydown.escape.window="mobileSidebarOpen = false" class="bg-[#eef4f8] text-slate-800 antialiased h-screen flex overflow-hidden">
+<body x-data="{ mobileSidebarOpen: false }" @keydown.escape.window="mobileSidebarOpen = false" class="bg-[#eef4f8] text-slate-800 antialiased w-full max-w-full h-screen flex overflow-hidden overflow-x-hidden">
 
     <!-- Backdrop Sidebar Mobile (Alpine.js) -->
     <div
@@ -692,10 +692,10 @@
         </div>
 
         <!-- Top Header Navbar (Flex item normal di atas main agar konten tidak terpotong) -->
-        <header class="px-4 sm:px-6 lg:px-8 pt-5 lg:pt-7 pb-4 lg:pb-5 flex flex-col md:flex-row md:items-center justify-between gap-4 z-30 bg-[#eef4f8] border-b border-slate-200/60 shadow-2xs flex-shrink-0">
+        <header class="relative px-4 sm:px-6 lg:px-8 pt-5 lg:pt-7 pb-4 lg:pb-5 flex flex-col md:flex-row md:items-center justify-between gap-4 z-30 bg-[#eef4f8] border-b border-slate-200/60 shadow-2xs flex-shrink-0">
             <!-- Judul Halaman + Tombol Hamburger Mobile -->
             <div class="flex items-start gap-3 min-w-0 flex-1">
-                <button type="button" @click="mobileSidebarOpen = true" class="lg:hidden p-2.5 rounded-xl bg-white border border-slate-200/80 text-[#015987] shadow-xs mt-0.5 flex-shrink-0 cursor-pointer" aria-label="Buka menu navigasi">
+                <button type="button" @click="mobileSidebarOpen = true" class="lg:hidden min-w-[40px] min-h-[40px] p-2.5 rounded-xl bg-white border border-slate-200/80 text-[#015987] shadow-xs mt-0.5 flex items-center justify-center flex-shrink-0 cursor-pointer" aria-label="Buka menu navigasi">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
@@ -715,7 +715,7 @@
             </div>
 
             <!-- Sisi Kanan: Install PWA, Widget Tanggal, Search Bar, & Tombol Aksi -->
-            <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 flex-shrink-0">
+            <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full md:w-auto flex-shrink-0">
                 <!-- Tombol Install PWA (muncul otomatis jika browser mendukung) -->
                 <button type="button" id="pwa-install-btn" class="hidden items-center gap-1.5 text-xs font-semibold text-white bg-[#015987] hover:bg-[#014467] px-3 py-2.5 rounded-xl shadow-xs transition">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -765,7 +765,7 @@
                         $unreadDbCount = $headerNotifications['unread_db_count'] ?? 0;
                         $notifItems = $headerNotifications['items'] ?? [];
                     @endphp
-                    <div id="header-notification-wrapper" class="relative">
+                    <div id="header-notification-wrapper" class="sm:relative">
                         <button
                             type="button"
                             id="header-notification-btn"
@@ -787,7 +787,7 @@
 
                         <div
                             id="header-notification-dropdown"
-                            class="hidden absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-xl z-50 overflow-hidden"
+                            class="hidden absolute inset-x-4 top-full mt-2 max-h-[70vh] overflow-y-auto sm:inset-x-auto sm:left-auto sm:right-0 sm:w-96 sm:max-w-none sm:max-h-none sm:overflow-hidden bg-white rounded-2xl border border-slate-200 shadow-xl z-50"
                         >
                             <div class="px-4 py-3 bg-[#015987]/5 border-b border-slate-100 flex items-center justify-between gap-2">
                                 <span class="text-xs font-extrabold text-[#015987]">Notifikasi</span>
@@ -888,7 +888,7 @@
         </header>
 
         <!-- Konten Utama Halaman -->
-        <main class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pb-12 pt-4 lg:pt-6">
+        <main class="flex-1 w-full max-w-full overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-8 pb-12 pt-4 lg:pt-6">
             @yield('content')
         </main>
 
