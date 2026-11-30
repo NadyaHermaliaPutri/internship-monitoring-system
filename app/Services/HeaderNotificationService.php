@@ -32,6 +32,7 @@ class HeaderNotificationService
 
             foreach ($dbNotifications as $notif) {
                 $data = $notif->data ?? [];
+                $occurredAt = $notif->created_at?->timezone(config('wantrace.timezone', 'Asia/Jakarta'));
                 $dbItems[] = [
                     'id' => $notif->id,
                     'is_database' => true,
@@ -43,27 +44,58 @@ class HeaderNotificationService
                     'url' => $data['action_url'] ?? route('notifications.index'),
                     'action_url' => $data['action_url'] ?? route('notifications.index'),
                     'read_url' => route('notifications.read', $notif->id),
-                    'meta' => $notif->created_at
-                        ? $notif->created_at->timezone(config('wantrace.timezone', 'Asia/Jakarta'))->translatedFormat('d M Y, H:i') . ' WIB'
+                    'meta' => $occurredAt
+                        ? $occurredAt->translatedFormat('d M Y, H:i').' WIB'
                         : null,
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
         }
 
-        $computedItems = match ($user->role) {
-            'intern' => $this->forIntern($user),
-            'pic' => $this->forPic($user),
-            'admin' => $this->forAdmin($user),
-            default => [],
-        };
+        $computedItems = $this->computedForUser($user);
 
-        $items = array_merge($dbItems, $computedItems);
+        // Hindari duplikasi bila kejadian yang sama sudah tercatat pada database notifications
+        $seenKeys = [];
+        foreach ($dbItems as $dbItem) {
+            $seenKeys[$dbItem['title'].'|'.$dbItem['url']] = true;
+        }
+
+        $items = $dbItems;
+        foreach ($computedItems as $computedItem) {
+            $key = $computedItem['title'].'|'.$computedItem['url'];
+            if (isset($seenKeys[$key])) {
+                continue;
+            }
+            $seenKeys[$key] = true;
+            $items[] = $computedItem;
+        }
+
+        usort($items, static fn (array $a, array $b): int => ($b['sort_timestamp'] ?? 0) <=> ($a['sort_timestamp'] ?? 0));
 
         return [
             'count' => count($items),
             'unread_db_count' => $unreadDbCount,
             'items' => array_slice($items, 0, $limit),
         ];
+    }
+
+    /**
+     * Mengambil seluruh notifikasi real-time (Tugas, Logbook, & Izin) sesuai role pengguna, terurut terbaru di atas.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function computedForUser(User $user): array
+    {
+        $items = match ($user->role) {
+            'intern' => $this->forIntern($user),
+            'pic' => $this->forPic($user),
+            'admin' => $this->forAdmin($user),
+            default => [],
+        };
+
+        usort($items, static fn (array $a, array $b): int => ($b['sort_timestamp'] ?? 0) <=> ($a['sort_timestamp'] ?? 0));
+
+        return $items;
     }
 
     /**
@@ -86,7 +118,9 @@ class HeaderNotificationService
 
             foreach ($revisionTasks as $task) {
                 $seenTaskIds[$task->id] = true;
+                $occurredAt = ($task->updated_at ?? $task->assigned_at ?? $task->created_at)?->timezone(Task::TIMEZONE);
                 $items[] = [
+                    'is_database' => false,
                     'type' => 'danger',
                     'title' => 'Tugas Perlu Revisi',
                     'message' => sprintf('Tugas "%s" perlu direvisi.', $task->title),
@@ -94,6 +128,7 @@ class HeaderNotificationService
                     'meta' => $task->deadline_at
                         ? 'Deadline: '.$task->deadline_at->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i')
                         : null,
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
 
@@ -101,7 +136,8 @@ class HeaderNotificationService
             $activeTasks = Task::query()
                 ->where('intern_user_id', $intern->id)
                 ->where('status', '!=', TaskStatus::Accepted->value)
-                ->orderByRaw('CASE WHEN deadline_at IS NULL THEN 1 ELSE 0 END, deadline_at ASC')
+                ->orderByDesc('assigned_at')
+                ->orderByDesc('id')
                 ->get();
 
             foreach ($activeTasks as $task) {
@@ -115,23 +151,31 @@ class HeaderNotificationService
                     && $task->deadline_at->lte($approachingCutoff);
 
                 if ($isOverdue) {
+                    $occurredAt = ($task->deadline_at ?? $task->updated_at ?? $task->created_at)?->timezone(Task::TIMEZONE);
                     $items[] = [
+                        'is_database' => false,
                         'type' => 'danger',
                         'title' => 'Tugas Melewati Deadline',
                         'message' => sprintf('Tugas "%s" sudah melewati batas waktu.', $task->title),
                         'url' => route('intern.tasks.show', $task),
                         'meta' => 'Overdue • '.$task->deadline_at?->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i'),
+                        'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                     ];
                 } elseif ($isApproaching) {
+                    $occurredAt = ($task->updated_at ?? $task->assigned_at ?? $task->created_at)?->timezone(Task::TIMEZONE);
                     $items[] = [
+                        'is_database' => false,
                         'type' => 'warning',
                         'title' => 'Mendekati Deadline',
                         'message' => sprintf('Tugas "%s" harus dikumpulkan sebelum %s.', $task->title, $task->deadline_at?->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i')),
                         'url' => route('intern.tasks.show', $task),
                         'meta' => 'Kurang dari 24 jam',
+                        'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                     ];
                 } elseif ($task->status === TaskStatus::Assigned) {
+                    $occurredAt = ($task->assigned_at ?? $task->created_at)?->timezone(Task::TIMEZONE);
                     $items[] = [
+                        'is_database' => false,
                         'type' => 'info',
                         'title' => 'Tugas Baru',
                         'message' => sprintf('Tugas baru "%s" telah diberikan.', $task->title),
@@ -139,6 +183,7 @@ class HeaderNotificationService
                         'meta' => $task->deadline_at
                             ? 'Deadline: '.$task->deadline_at->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i')
                             : null,
+                        'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                     ];
                 }
             }
@@ -155,12 +200,15 @@ class HeaderNotificationService
                 ->get();
 
             foreach ($revisionLogbooks as $logbook) {
+                $occurredAt = ($logbook->reviewed_at ?? $logbook->updated_at ?? $logbook->created_at)?->timezone(Task::TIMEZONE);
                 $items[] = [
+                    'is_database' => false,
                     'type' => 'danger',
                     'title' => 'Logbook Perlu Revisi',
                     'message' => sprintf('Catatan "%s" (%s) perlu diperbaiki.', $logbook->title, $logbook->log_date->translatedFormat('d M Y')),
                     'url' => route('intern.logbooks.show', $logbook),
                     'meta' => 'Logbook Harian',
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
         }
@@ -184,12 +232,15 @@ class HeaderNotificationService
                 ->get();
 
             foreach ($tasksAwaitingReview as $task) {
+                $occurredAt = ($task->updated_at ?? $task->created_at)?->timezone(Task::TIMEZONE);
                 $items[] = [
+                    'is_database' => false,
                     'type' => 'warning',
                     'title' => 'Menunggu Review Tugas',
                     'message' => sprintf('%s mengumpulkan tugas "%s".', $task->intern?->name ?? 'Peserta', $task->title),
                     'url' => route('pic.tasks.show', $task),
                     'meta' => $task->status->label(),
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
         }
@@ -200,18 +251,21 @@ class HeaderNotificationService
                 ->manual()
                 ->where('status', LogbookStatus::Pending->value)
                 ->forPic($pic->id)
-                ->orderByDesc('log_date')
+                ->orderByDesc('updated_at')
                 ->orderByDesc('id')
                 ->get()
                 ->filter(fn (Logbook $logbook) => $logbook->isReviewableByPic($pic->id));
 
             foreach ($pendingLogbooks as $logbook) {
+                $occurredAt = ($logbook->updated_at ?? $logbook->created_at)?->timezone(Task::TIMEZONE);
                 $items[] = [
+                    'is_database' => false,
                     'type' => 'info',
                     'title' => 'Menunggu Review Logbook',
                     'message' => sprintf('%s mengisi logbook "%s".', $logbook->intern?->name ?? 'Peserta', $logbook->title),
                     'url' => route('pic.logbooks.show', $logbook),
                     'meta' => $logbook->log_date->translatedFormat('d M Y'),
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
         }
@@ -237,12 +291,15 @@ class HeaderNotificationService
                 ->get();
 
             foreach ($adminTasksAwaitingReview as $task) {
+                $occurredAt = ($task->updated_at ?? $task->created_at)?->timezone(Task::TIMEZONE);
                 $items[] = [
+                    'is_database' => false,
                     'type' => 'warning',
                     'title' => 'Menunggu Review Tugas Anda',
                     'message' => sprintf('%s mengumpulkan tugas "%s".', $task->intern?->name ?? 'Peserta', $task->title),
                     'url' => route('admin.tasks.show', $task),
                     'meta' => $task->status->label(),
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
         }
@@ -257,19 +314,22 @@ class HeaderNotificationService
                     $q->whereNull('target_pic_user_id')
                         ->orWhere('target_pic_user_id', $admin->id);
                 })
-                ->orderByDesc('log_date')
+                ->orderByDesc('updated_at')
                 ->orderByDesc('id')
-                ->limit(5)
+                ->limit(10)
                 ->get()
                 ->filter(fn (Logbook $logbook) => $logbook->canBeReviewedBy($admin));
 
             foreach ($adminPendingLogbooks as $logbook) {
+                $occurredAt = ($logbook->updated_at ?? $logbook->created_at)?->timezone(Task::TIMEZONE);
                 $items[] = [
+                    'is_database' => false,
                     'type' => 'info',
                     'title' => 'Menunggu Review Logbook',
                     'message' => sprintf('%s menyelesaikan logbook "%s".', $logbook->intern?->name ?? 'Peserta', $logbook->title),
                     'url' => route('admin.logbooks.show', $logbook),
                     'meta' => $logbook->log_date->translatedFormat('d M Y'),
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
         }
@@ -284,12 +344,15 @@ class HeaderNotificationService
 
             foreach ($pendingLeaves as $leave) {
                 $typeLabel = $leave->isSick() ? 'Sakit' : 'Izin';
+                $occurredAt = ($leave->created_at ?? $leave->updated_at)?->timezone(Task::TIMEZONE);
                 $items[] = [
+                    'is_database' => false,
                     'type' => 'warning',
                     'title' => "Pengajuan {$typeLabel} Menunggu Review",
                     'message' => sprintf('%s mengajukan %s (%s).', $leave->intern?->name ?? 'Peserta', strtolower($typeLabel), $leave->start_date?->translatedFormat('d M Y') ?? '-'),
                     'url' => route('admin.leave.index'),
                     'meta' => 'Verifikasi Izin/Sakit',
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
         }
@@ -299,17 +362,20 @@ class HeaderNotificationService
                 ->with('intern:id,name')
                 ->whereHas('intern', fn ($q) => $q->where('is_active', true))
                 ->overdue()
-                ->orderBy('deadline_at')
+                ->orderByDesc('deadline_at')
                 ->limit(5)
                 ->get();
 
             foreach ($overdueTasks as $task) {
+                $occurredAt = ($task->deadline_at ?? $task->updated_at ?? $task->created_at)?->timezone(Task::TIMEZONE);
                 $items[] = [
+                    'is_database' => false,
                     'type' => 'danger',
                     'title' => 'Tugas Melewati Deadline',
                     'message' => sprintf('Tugas "%s" (%s) melewati tenggat waktu.', $task->title, $task->intern?->name ?? 'Peserta'),
                     'url' => route('admin.tasks.show', $task),
                     'meta' => $task->deadline_at?->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i'),
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                 ];
             }
         }

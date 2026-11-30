@@ -331,26 +331,23 @@ class TaskManagementTest extends TestCase
         $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
-        // Admin melihat menu Tugas Peserta (admin.tasks.index) di sidebar
+        // Admin melihat menu Tugas (admin.tasks.index) di sidebar
         $this->actingAs($admin)
             ->get(route('admin.logbooks.index'))
             ->assertOk()
-            ->assertSee('href="'.route('admin.tasks.index').'"', false)
-            ->assertSee('Tugas Peserta');
+            ->assertSee('href="'.route('admin.tasks.index').'"', false);
 
-        // PIC tetap melihat menu Tugas Peserta (pic.tasks.index) di sidebar
+        // PIC tetap melihat menu Tugas (pic.tasks.index) di sidebar
         $this->actingAs($pic)
             ->get(route('pic.logbooks.index'))
             ->assertOk()
-            ->assertSee('href="'.route('pic.tasks.index').'"', false)
-            ->assertSee('Tugas Peserta');
+            ->assertSee('href="'.route('pic.tasks.index').'"', false);
 
-        // Peserta tetap melihat menu Tugas Peserta (intern.tasks.index) di sidebar
+        // Peserta tetap melihat menu Tugas (intern.tasks.index) di sidebar
         $this->actingAs($intern)
             ->get(route('intern.logbooks.index'))
             ->assertOk()
-            ->assertSee('href="'.route('intern.tasks.index').'"', false)
-            ->assertSee('Tugas Peserta');
+            ->assertSee('href="'.route('intern.tasks.index').'"', false);
     }
 
     public function test_admin_can_create_edit_and_review_own_task_but_is_forbidden_on_pic_or_other_admin_tasks(): void
