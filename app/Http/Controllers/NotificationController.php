@@ -6,6 +6,9 @@ use App\Services\HeaderNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class NotificationController extends Controller
@@ -31,8 +34,10 @@ class NotificationController extends Controller
             'items' => $feed['items'],
         ]);
     }
+
     /**
-     * Menampilkan daftar notifikasi milik pengguna yang sedang login.
+     * Menampilkan daftar notifikasi gabungan (Database Notifications + Notifikasi Real-Time Tugas & Logbook)
+     * terurut dari waktu terbaru di paling atas.
      */
     public function index(Request $request): View|JsonResponse
     {
@@ -40,21 +45,92 @@ class NotificationController extends Controller
 
         abort_unless($user && $user->is_active, 403, 'Akun Anda tidak aktif.');
 
-        $notifications = $user->notifications()
-            ->latest()
-            ->paginate(15)
-            ->withQueryString();
+        $tz = config('wantrace.timezone', 'Asia/Jakarta');
+        $combinedItems = [];
+        $seenKeys = [];
+        $unreadCount = 0;
 
-        $unreadCount = $user->unreadNotifications()->count();
+        if (Schema::hasTable('notifications')) {
+            $unreadCount = $user->unreadNotifications()->count();
+            $dbNotifications = $user->notifications()->latest()->get();
+
+            foreach ($dbNotifications as $notif) {
+                $data = $notif->data ?? [];
+                $url = $data['action_url'] ?? route('notifications.index');
+                $title = $data['title'] ?? 'Notifikasi';
+                $occurredAt = $notif->created_at?->timezone($tz);
+
+                $seenKeys[$title.'|'.$url] = true;
+                $combinedItems[] = [
+                    'id' => $notif->id,
+                    'is_database' => true,
+                    'is_unread' => is_null($notif->read_at),
+                    'type' => $data['type'] ?? 'info',
+                    'title' => $title,
+                    'message' => $data['message'] ?? '',
+                    'url' => $url,
+                    'action_url' => $data['action_url'] ?? null,
+                    'meta' => $occurredAt ? $occurredAt->translatedFormat('d M Y, H:i').' WIB' : null,
+                    'sort_timestamp' => $occurredAt?->timestamp ?? 0,
+                ];
+            }
+        }
+
+        $computedItems = $this->headerNotificationService->computedForUser($user);
+        foreach ($computedItems as $item) {
+            $key = ($item['title'] ?? '').'|'.($item['url'] ?? '');
+            if (isset($seenKeys[$key])) {
+                continue;
+            }
+            $seenKeys[$key] = true;
+
+            $timeLabel = ! empty($item['sort_timestamp'])
+                ? Carbon::createFromTimestamp((int) $item['sort_timestamp'], $tz)->translatedFormat('d M Y, H:i').' WIB'
+                : null;
+            $metaParts = array_filter([$item['meta'] ?? null, $timeLabel]);
+
+            $combinedItems[] = [
+                'id' => null,
+                'is_database' => false,
+                'is_unread' => true,
+                'type' => $item['type'] ?? 'info',
+                'title' => $item['title'] ?? 'Notifikasi',
+                'message' => $item['message'] ?? '',
+                'url' => $item['url'] ?? route('notifications.index'),
+                'action_url' => $item['url'] ?? null,
+                'meta' => implode(' • ', $metaParts) ?: null,
+                'sort_timestamp' => (int) ($item['sort_timestamp'] ?? 0),
+            ];
+        }
+
+        usort($combinedItems, static fn (array $a, array $b): int => ($b['sort_timestamp'] ?? 0) <=> ($a['sort_timestamp'] ?? 0));
+
+        $perPage = 15;
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+        $collection = collect($combinedItems);
+        $notifications = new LengthAwarePaginator(
+            $collection->forPage($currentPage, $perPage)->values(),
+            $collection->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
+
+        $totalAttentionCount = $collection->where('is_unread', true)->count();
+        $computedCount = $collection->where('is_database', false)->count();
 
         if ($request->wantsJson()) {
             return response()->json([
                 'unread_count' => $unreadCount,
+                'attention_count' => $totalAttentionCount,
                 'notifications' => $notifications,
             ]);
         }
 
-        return view('notifications.index', compact('notifications', 'unreadCount'));
+        return view('notifications.index', compact('notifications', 'unreadCount', 'totalAttentionCount', 'computedCount'));
     }
 
     /**

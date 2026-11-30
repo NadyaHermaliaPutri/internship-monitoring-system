@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TaskStatus;
 use App\Models\Attendance;
 use App\Models\LeaveRequest;
 use App\Models\MediaFile;
+use App\Models\Task;
 use App\Models\User;
 use App\Notifications\AttendanceCorrectedNotification;
 use App\Notifications\AttendanceRejectedNotification;
@@ -288,5 +290,67 @@ class NotificationTest extends TestCase
             ->assertJsonPath('unread_count', 0)
             ->assertJsonPath('unread_db_count', 0)
             ->assertJsonMissing(['title' => 'Pengajuan Izin/Sakit Disetujui']);
+    }
+
+    public function test_notifications_page_combines_realtime_task_and_database_notifications_sorted_newest_first(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        // 1. Tugas lama yang sudah overdue (2026-11-25 10:00)
+        $overdueTask = Task::factory()->create([
+            'pic_user_id' => $pic->id,
+            'intern_user_id' => $intern->id,
+            'title' => 'Tugas Lama Overdue',
+            'status' => TaskStatus::InProgress,
+            'assigned_at' => Carbon::parse('2026-11-23 09:00:00', 'Asia/Jakarta'),
+            'deadline_at' => Carbon::parse('2026-11-25 10:00:00', 'Asia/Jakarta'),
+        ]);
+
+        // 2. Notifikasi database izin disetujui (2026-11-27 07:55)
+        $leave = LeaveRequest::create([
+            'intern_user_id' => $intern->id,
+            'leave_type' => 'leave',
+            'start_date' => '2026-11-28',
+            'end_date' => '2026-11-28',
+            'reason' => 'Keperluan keluarga',
+            'status' => 'pending',
+        ]);
+        $this->actingAs($admin)->post("/admin/izin/{$leave->id}/review", [
+            'decision' => 'approved',
+            'review_notes' => 'Disetujui.',
+        ])->assertRedirect();
+
+        // 3. Tugas baru masuk paling terakhir (2026-11-27 09:30) -> wajib tampil PALING ATAS
+        Carbon::setTestNow(Carbon::parse('2026-11-27 09:30:00', 'Asia/Jakarta'));
+        $newestTask = Task::factory()->create([
+            'pic_user_id' => $pic->id,
+            'intern_user_id' => $intern->id,
+            'title' => 'Tugas Terbaru Hari Ini',
+            'status' => TaskStatus::Assigned,
+            'assigned_at' => Carbon::parse('2026-11-27 09:30:00', 'Asia/Jakarta'),
+            'deadline_at' => Carbon::parse('2026-11-30 17:00:00', 'Asia/Jakarta'),
+        ]);
+
+        // Cek /notifications/feed terurut terbaru di atas
+        $feed = $this->actingAs($intern)->getJson('/notifications/feed');
+        $feed->assertOk()
+            ->assertJsonPath('unread_count', 3)
+            ->assertJsonPath('items.0.title', 'Tugas Baru')
+            ->assertJsonPath('items.1.title', 'Pengajuan Izin/Sakit Disetujui')
+            ->assertJsonPath('items.2.title', 'Tugas Melewati Deadline');
+
+        // Cek halaman /notifications tidak kosong, memuat ketiganya, dan terurut terbaru di atas
+        $page = $this->actingAs($intern)->get('/notifications');
+        $page->assertOk()
+            ->assertDontSee('Belum Ada Notifikasi')
+            ->assertSee(route('intern.tasks.show', $newestTask), false)
+            ->assertSee(route('intern.tasks.show', $overdueTask), false)
+            ->assertSeeInOrder([
+                'Tugas Terbaru Hari Ini',
+                'Pengajuan Izin/Sakit Disetujui',
+                'Tugas Lama Overdue',
+            ]);
     }
 }
