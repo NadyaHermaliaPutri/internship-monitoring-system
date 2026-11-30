@@ -140,6 +140,45 @@ class Task extends Model
         return $this->deadline_at->lt($now);
     }
 
+    /**
+     * Menghasilkan label sisa waktu deadline yang akurat dalam satuan menit, jam+menit, atau hari (Asia/Jakarta).
+     */
+    public function remainingTimeLabel(?Carbon $referenceTime = null): string
+    {
+        if (! $this->deadline_at) {
+            return '-';
+        }
+
+        $now = $referenceTime ?? Carbon::now(self::TIMEZONE);
+
+        if ($this->isOverdue($now)) {
+            return 'Overdue';
+        }
+
+        $secondsLeft = max(0, (int) $now->diffInSeconds($this->deadline_at, false));
+        if ($secondsLeft < 60) {
+            return 'Kurang dari 1 menit';
+        }
+
+        $totalMinutes = intdiv($secondsLeft, 60);
+        if ($totalMinutes < 60) {
+            return "Tersisa {$totalMinutes} menit";
+        }
+
+        $hours = intdiv($totalMinutes, 60);
+        $minutes = $totalMinutes % 60;
+
+        if ($hours < 24) {
+            return $minutes > 0
+                ? "Tersisa {$hours} jam {$minutes} menit"
+                : "Tersisa {$hours} jam";
+        }
+
+        $days = (int) ceil($totalMinutes / (24 * 60));
+
+        return "Tersisa {$days} hari";
+    }
+
     public function canBeEditedByPic(): bool
     {
         return $this->status?->canBeEditedByPic() ?? false;

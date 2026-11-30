@@ -414,15 +414,24 @@
                         @foreach ($picDashboard['upcoming_deadlines'] as $task)
                             @php
                                 $isOverdue = $task->isOverdue($nowPic);
-                                $hoursLeft = $isOverdue ? 0 : (int) $nowPic->diffInHours($task->deadline_at);
+                                $secondsLeft = $isOverdue ? 0 : max(0, (int) $nowPic->diffInSeconds($task->deadline_at, false));
+                                $totalMinutes = intdiv($secondsLeft, 60);
+                                $hoursLeft = intdiv($totalMinutes, 60);
+                                $remMinutes = $totalMinutes % 60;
                                 if ($isOverdue) {
                                     $pillText = 'Overdue';
                                     $pillClass = 'text-rose-600 bg-rose-50 border-rose-200';
-                                } elseif ($hoursLeft <= 24) {
-                                    $pillText = max(1, $hoursLeft).' Jam';
+                                } elseif ($secondsLeft < 60) {
+                                    $pillText = '< 1 Menit';
+                                    $pillClass = 'text-amber-600 bg-amber-50 border-amber-200';
+                                } elseif ($totalMinutes < 60) {
+                                    $pillText = $totalMinutes.' Menit';
+                                    $pillClass = 'text-amber-600 bg-amber-50 border-amber-200';
+                                } elseif ($hoursLeft < 24) {
+                                    $pillText = $remMinutes > 0 ? "{$hoursLeft}j {$remMinutes}m" : "{$hoursLeft} Jam";
                                     $pillClass = 'text-amber-600 bg-amber-50 border-amber-200';
                                 } else {
-                                    $daysLeft = max(1, (int) ceil($hoursLeft / 24));
+                                    $daysLeft = max(1, (int) ceil($totalMinutes / (24 * 60)));
                                     $pillText = $daysLeft.' Hari';
                                     $pillClass = 'text-slate-600 bg-slate-100 border-slate-200';
                                 }

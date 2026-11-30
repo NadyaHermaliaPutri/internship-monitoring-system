@@ -169,7 +169,7 @@ class HeaderNotificationService
                         'title' => 'Mendekati Deadline',
                         'message' => sprintf('Tugas "%s" harus dikumpulkan sebelum %s.', $task->title, $task->deadline_at?->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i')),
                         'url' => route('intern.tasks.show', $task),
-                        'meta' => 'Kurang dari 24 jam',
+                        'meta' => $task->remainingTimeLabel($now),
                         'sort_timestamp' => $occurredAt?->timestamp ?? 0,
                     ];
                 } elseif ($task->status === TaskStatus::Assigned) {
