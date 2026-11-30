@@ -46,7 +46,7 @@ class StoreLogbookRequest extends FormRequest
                 Rule::exists('tasks', 'id')->where('intern_user_id', $internId),
             ],
             'target_pic_user_id' => [
-                'nullable',
+                'required',
                 'integer',
                 Rule::exists('users', 'id')->where(function ($query) {
                     $query->whereIn('role', ['pic', 'admin'])->where('is_active', true);
@@ -79,6 +79,7 @@ class StoreLogbookRequest extends FormRequest
             'log_date.before_or_equal' => 'Tanggal logbook tidak boleh melebihi tanggal hari ini.',
             'related_task_id.integer' => 'Pilihan tugas terkait tidak valid.',
             'related_task_id.exists' => 'Tugas yang dipilih tidak ditemukan atau bukan milik Anda.',
+            'target_pic_user_id.required' => 'Pemberi tugas (PIC / Admin) wajib dipilih.',
             'target_pic_user_id.integer' => 'Pilihan pemberi tugas (PIC / Admin) tidak valid.',
             'target_pic_user_id.exists' => 'Pemberi tugas (PIC / Admin) yang dipilih tidak ditemukan atau tidak aktif.',
             'title.required' => 'Kegiatan wajib diisi.',

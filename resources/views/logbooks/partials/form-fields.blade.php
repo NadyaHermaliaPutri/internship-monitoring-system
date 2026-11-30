@@ -39,14 +39,15 @@
 
     <div>
         <label for="{{ $prefix }}target_pic_user_id" class="block text-xs font-bold text-slate-700 mb-1.5">
-            Pemberi Tugas / Tujuan <span class="text-slate-400 font-normal">(Opsional)</span>
+            Pemberi Tugas / Tujuan <span class="text-rose-500">*</span>
         </label>
         <select
             id="{{ $prefix }}target_pic_user_id"
             name="target_pic_user_id"
+            required
             class="{{ $inputClass }} {{ $errors->has('target_pic_user_id') ? $errClass : $okClass }}"
         >
-            <option value="">Mandiri / Umum (Review Admin)</option>
+            <option value="">-- Pilih Pemberi Tugas (PIC / Admin) --</option>
             @foreach ($picOptions ?? [] as $picOption)
                 <option value="{{ $picOption->id }}" @selected($selectedTargetPic === (string) $picOption->id)>
                     {{ $picOption->name }} ({{ ($picOption->role ?? 'pic') === 'admin' ? 'Admin' : 'PIC' }})
@@ -55,9 +56,9 @@
         </select>
         <p class="text-[11px] text-slate-400 mt-1">
             @if ($logbook)
-                Ubah tujuan pemberi tugas bila diperlukan. Logbook akan masuk antrian review saat progres berstatus <strong>Selesai</strong>.
+                Ubah pemberi tugas (PIC / Admin) bila diperlukan. Logbook akan masuk antrian review saat progres berstatus <strong>Selesai</strong>.
             @else
-                Logbook baru otomatis berstatus <strong>Sedang Dikerjakan</strong>; klik <strong>Selesai</strong> nanti untuk mengirim ke review PIC / Admin.
+                Pilih PIC atau Admin penanggung jawab kegiatan. Logbook baru dimulai sebagai <strong>Sedang Dikerjakan</strong>; klik <strong>Selesai</strong> untuk mengirim ke review.
             @endif
         </p>
         @error('target_pic_user_id')
