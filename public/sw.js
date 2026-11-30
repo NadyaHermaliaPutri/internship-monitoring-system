@@ -1,12 +1,12 @@
-const CACHE_NAME = 'wantrace-static-v3';
+const CACHE_NAME = 'wantrace-static-v4';
 
 // Hanya aset statis aman yang di-cache (tidak pernah cache HTML dinamis, data privat, atau API)
 const PRECACHE_URLS = [
     '/offline.html',
     '/manifest.webmanifest',
     '/images/wi-logo.png',
-    '/icons/icon-192x192.png',
-    '/icons/icon-512x512.png'
+    '/icons/icon-192x192.png?v=4',
+    '/icons/icon-512x512.png?v=4'
 ];
 
 self.addEventListener('install', (event) => {
