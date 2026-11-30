@@ -69,18 +69,41 @@
                     @enderror
                 </div>
 
+                @php
+                    $nowWib = \Illuminate\Support\Carbon::now(\App\Models\Task::TIMEZONE);
+                    $minDeadlineWib = $nowWib->format('Y-m-d\TH:i');
+                    $preset3h = $nowWib->copy()->addHours(3)->format('Y-m-d\TH:i');
+                    $preset6h = $nowWib->copy()->addHours(6)->format('Y-m-d\TH:i');
+                    $presetTomorrow = $nowWib->copy()->addDay()->setTime(17, 0)->format('Y-m-d\TH:i');
+                @endphp
                 <div>
                     <label for="deadline_at" class="block text-xs font-bold text-slate-700 mb-1.5">
-                        Batas Waktu Pengumpulan <span class="text-rose-500">*</span>
+                        Batas Waktu Pengumpulan (WIB) <span class="text-rose-500">*</span>
                     </label>
                     <input
                         type="datetime-local"
                         id="deadline_at"
                         name="deadline_at"
+                        min="{{ $minDeadlineWib }}"
                         value="{{ old('deadline_at', $defaultDeadline) }}"
                         required
                         class="w-full px-3.5 py-2.5 text-xs rounded-xl border @error('deadline_at') border-rose-400 bg-rose-50/40 @else border-slate-200 bg-slate-50/60 @enderror text-slate-800"
                     >
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] text-slate-400">Pilih cepat:</span>
+                        <button type="button" onclick="document.getElementById('deadline_at').value='{{ $preset3h }}'" class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 text-[11px] font-semibold transition cursor-pointer">
+                            +3 Jam (Urgent)
+                        </button>
+                        <button type="button" onclick="document.getElementById('deadline_at').value='{{ $preset6h }}'" class="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 text-[#015987] hover:bg-sky-100 text-[11px] font-semibold transition cursor-pointer">
+                            +6 Jam
+                        </button>
+                        <button type="button" onclick="document.getElementById('deadline_at').value='{{ $presetTomorrow }}'" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-[11px] font-semibold transition cursor-pointer">
+                            Besok 17:00
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Mendukung tugas <em>urgent</em> di hari yang sama (hitungan menit/jam) selama lebih besar dari waktu sekarang (WIB).
+                    </p>
                     @error('deadline_at')
                         <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
                     @enderror

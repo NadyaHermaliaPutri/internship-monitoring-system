@@ -549,4 +549,77 @@ class TaskManagementTest extends TestCase
             $overdueResponse->viewData('tasks')->pluck('title')->all()
         );
     }
+
+    public function test_pic_and_admin_can_create_and_extend_urgent_same_day_task_deadline_in_hours(): void
+    {
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        // setUp() mengunci waktu sekarang ke 2026-11-18 10:00:00 WIB
+        $sameDayPlus3Hours = '2026-11-18T13:00';
+        $sameDayMinus1Hour = '2026-11-18T09:00';
+
+        // 1. PIC membuat tugas urgent (+3 jam pada hari yang sama) -> diterima, tidak overdue, sisa waktu "Tersisa 3 jam"
+        $this->actingAs($pic)->post(route('pic.tasks.store'), [
+            'intern_user_id' => $intern->id,
+            'title' => 'Tugas Urgent PIC 3 Jam',
+            'description' => 'Harus selesai siang ini.',
+            'deadline_at' => $sameDayPlus3Hours,
+        ])->assertSessionHasNoErrors();
+
+        $picUrgentTask = Task::query()->where('title', 'Tugas Urgent PIC 3 Jam')->firstOrFail();
+        $this->assertSame(TaskStatus::Assigned, $picUrgentTask->status);
+        $this->assertFalse($picUrgentTask->isOverdue());
+        $this->assertSame('Tersisa 3 jam', $picUrgentTask->remainingTimeLabel());
+        $this->assertSame('Tersisa 2 jam 59 menit', $picUrgentTask->remainingTimeLabel(Carbon::create(2026, 11, 18, 10, 0, 20, 'Asia/Jakarta')));
+        $this->assertSame('Tersisa 45 menit', $picUrgentTask->remainingTimeLabel(Carbon::create(2026, 11, 18, 12, 15, 0, 'Asia/Jakarta')));
+        $this->assertSame('Kurang dari 1 menit', $picUrgentTask->remainingTimeLabel(Carbon::create(2026, 11, 18, 12, 59, 30, 'Asia/Jakarta')));
+        $this->assertSame(0, Task::query()->overdue()->count());
+
+        // Notifikasi peserta menampilkan "Tersisa 3 jam" (bukan "0 hari")
+        $this->actingAs($intern)->getJson('/notifications/feed')
+            ->assertOk()
+            ->assertJsonFragment(['meta' => 'Tersisa 3 jam']);
+
+        // 2. Admin membuat tugas urgent (+3 jam pada hari yang sama) -> diterima & tidak overdue
+        $this->actingAs($admin)->post(route('admin.tasks.store'), [
+            'intern_user_id' => $intern->id,
+            'title' => 'Tugas Urgent Admin 3 Jam',
+            'deadline_at' => $sameDayPlus3Hours,
+        ])->assertSessionHasNoErrors();
+
+        $adminUrgentTask = Task::query()->where('title', 'Tugas Urgent Admin 3 Jam')->firstOrFail();
+        $this->assertSame(TaskStatus::Assigned, $adminUrgentTask->status);
+        $this->assertFalse($adminUrgentTask->isOverdue());
+
+        // 3. Perpanjang tugas yang sudah overdue menjadi +3 jam hari ini -> otomatis keluar dari status overdue
+        $overdueTask = Task::factory()->create([
+            'pic_user_id' => $pic->id,
+            'intern_user_id' => $intern->id,
+            'title' => 'Tugas Overdue Diperpanjang 3 Jam',
+            'status' => TaskStatus::InProgress,
+            'deadline_at' => Carbon::create(2026, 11, 18, 8, 0, 0, 'Asia/Jakarta'),
+        ]);
+        $this->assertTrue($overdueTask->isOverdue());
+
+        $this->actingAs($pic)->put(route('pic.tasks.update', $overdueTask), [
+            'title' => 'Tugas Overdue Diperpanjang 3 Jam',
+            'deadline_at' => $sameDayPlus3Hours,
+        ])->assertRedirect(route('pic.tasks.show', $overdueTask));
+
+        $this->assertFalse($overdueTask->fresh()->isOverdue());
+
+        // 4. Deadline yang sudah lewat (-1 jam di hari yang sama) wajib ditolak 422 pada create & update
+        $this->actingAs($pic)->postJson(route('pic.tasks.store'), [
+            'intern_user_id' => $intern->id,
+            'title' => 'Tugas Deadline Lewat 1 Jam',
+            'deadline_at' => $sameDayMinus1Hour,
+        ])->assertStatus(422)->assertJsonValidationErrors('deadline_at');
+
+        $this->actingAs($admin)->putJson(route('admin.tasks.update', $adminUrgentTask), [
+            'title' => 'Tugas Urgent Admin 3 Jam',
+            'deadline_at' => $sameDayMinus1Hour,
+        ])->assertStatus(422)->assertJsonValidationErrors('deadline_at');
+    }
 }
