@@ -92,10 +92,10 @@
         </div>
 
         <!-- Card 3: Izin & Sakit Disetujui -->
-        <div class="bg-white p-6 rounded-2xl border border-slate-200/70 shadow-xs flex flex-col justify-between min-h-[148px]">
+        <a href="{{ route('admin.leave.index', ['status' => 'approved']) }}" class="bg-white p-6 rounded-2xl border border-slate-200/70 shadow-xs hover:border-sky-300 hover:shadow-sm transition flex flex-col justify-between min-h-[148px] group">
             <div class="flex items-start justify-between">
                 <span class="text-xs font-bold text-[#015987]">Izin/Sakit Sah</span>
-                <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
@@ -106,18 +106,23 @@
                     <span class="text-2xl sm:text-3xl font-extrabold text-[#015987]">{{ $dailyRecap['approved_leaves_count'] }}</span>
                     <span class="text-xs text-slate-500 font-medium">Disetujui</span>
                 </div>
-                <p class="text-[11px] font-semibold text-indigo-600 mt-1.5 flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                    Pengecualian sah presensi
-                </p>
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
+                    <span class="font-semibold text-indigo-600 flex items-center gap-1 min-w-0 truncate">
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 flex-shrink-0"></span>
+                        <span class="truncate">Pengecualian sah presensi</span>
+                    </span>
+                    <span class="text-[#015987] font-semibold group-hover:underline flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                        Lihat Data &rsaquo;
+                    </span>
+                </div>
             </div>
-        </div>
+        </a>
 
         <!-- Card 4: Izin Menunggu Verifikasi -->
-        <div class="bg-white p-6 rounded-2xl border border-slate-200/70 shadow-xs flex flex-col justify-between min-h-[148px]">
+        <a href="{{ route('admin.leave.index', ['status' => 'pending']) }}" class="bg-white p-6 rounded-2xl border border-slate-200/70 shadow-xs hover:border-sky-300 hover:shadow-sm transition flex flex-col justify-between min-h-[148px] group">
             <div class="flex items-start justify-between">
                 <span class="text-xs font-bold text-[#015987]">Menunggu Verifikasi</span>
-                <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center">
+                <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center flex-shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
@@ -128,12 +133,17 @@
                     <span class="text-2xl sm:text-3xl font-extrabold text-[#015987]">{{ $dailyRecap['pending_leaves_count'] }}</span>
                     <span class="text-xs text-slate-500 font-medium">Pengajuan</span>
                 </div>
-                <p class="text-[11px] font-semibold text-amber-600 mt-1.5 flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                    Perlu ditinjau di modul Izin
-                </p>
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
+                    <span class="font-semibold text-amber-600 flex items-center gap-1 min-w-0 truncate">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0"></span>
+                        <span class="truncate">Perlu ditinjau di modul Izin</span>
+                    </span>
+                    <span class="text-[#015987] font-semibold group-hover:underline flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                        Lihat Data &rsaquo;
+                    </span>
+                </div>
             </div>
-        </div>
+        </a>
 
     </div>
 
