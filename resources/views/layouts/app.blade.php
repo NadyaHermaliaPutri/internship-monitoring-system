@@ -69,18 +69,14 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
+        .sidebar-scroll {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
         .sidebar-scroll::-webkit-scrollbar {
-            width: 4px;
-        }
-        .sidebar-scroll::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        .sidebar-scroll::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.22);
-            border-radius: 9999px;
-        }
-        .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.4);
+            display: none;
+            width: 0;
+            height: 0;
         }
     </style>
     @stack('styles')
@@ -205,7 +201,7 @@
                     <div class="relative w-full pl-5 {{ $isDashboardActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.dashboard') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isDashboardActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -217,7 +213,7 @@
                             </svg>
                             <span>Beranda</span>
                             @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -264,14 +260,14 @@
                             <div class="relative w-full pl-5 {{ $isAdminAttendanceActive ? 'z-10' : '' }}">
                                 <a href="{{ route('admin.attendance.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminAttendanceActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                                     @if($isAdminAttendanceActive)
-                                        <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
                                     <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminAttendanceActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
                                     <span>Presensi Peserta</span>
                                     @if($isAdminAttendanceActive)
-                                        <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
@@ -282,14 +278,14 @@
                             <div class="relative w-full pl-5 {{ $isAdminLeaveActive ? 'z-10' : '' }}">
                                 <a href="{{ route('admin.leave.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminLeaveActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                                     @if($isAdminLeaveActive)
-                                        <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
                                     <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminLeaveActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
                                     <span>Verifikasi Izin/Sakit</span>
                                     @if($isAdminLeaveActive)
-                                        <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
@@ -300,14 +296,14 @@
                             <div class="relative w-full pl-5 {{ $isAdminCalendarActive ? 'z-10' : '' }}">
                                 <a href="{{ route('admin.calendar.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminCalendarActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                                     @if($isAdminCalendarActive)
-                                        <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
                                     <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminCalendarActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
                                     <span>Kalender Kerja</span>
                                     @if($isAdminCalendarActive)
-                                        <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
@@ -320,7 +316,7 @@
                     <div class="relative w-full pl-5 {{ $isLogbookActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.logbooks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isLogbookActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -329,27 +325,27 @@
                             </svg>
                             <span>Logbook Peserta</span>
                             @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
                         </a>
                     </div>
 
-                    <!-- 4. Tugas Peserta -->
+                    <!-- 4. Kelola Penugasan -->
                     <div class="relative w-full pl-5 {{ $isTaskActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.tasks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isTaskActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isTaskActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
                             <svg class="w-4 h-4 {{ $isTaskActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
                             </svg>
-                            <span>Tugas Peserta</span>
+                            <span>Kelola Penugasan</span>
                             @if($isTaskActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -360,7 +356,7 @@
                     <div class="relative w-full pl-5 {{ $isEwsActive ? 'z-10' : '' }}">
                         <a href="{{ \Illuminate\Support\Facades\Route::has('admin.ews.index') ? route('admin.ews.index') : '#' }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isEwsActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isEwsActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -369,7 +365,7 @@
                             </svg>
                             <span>Early Warning (EWS)</span>
                             @if($isEwsActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -380,7 +376,7 @@
                     <div class="relative w-full pl-5 {{ $isInternProfileActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.intern-profiles.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isInternProfileActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isInternProfileActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -390,7 +386,7 @@
                             </svg>
                             <span>Profil Peserta</span>
                             @if($isInternProfileActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -401,7 +397,7 @@
                     <div class="relative w-full pl-5 {{ $isUserManagementActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.users.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isUserManagementActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isUserManagementActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -410,7 +406,7 @@
                             </svg>
                             <span>Kelola Akun</span>
                             @if($isUserManagementActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -421,7 +417,7 @@
                     <div class="relative w-full pl-5 {{ $isReportsActive ? 'z-10' : '' }}">
                         <a href="{{ \Illuminate\Support\Facades\Route::has('admin.reports.index') ? route('admin.reports.index') : '#' }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isReportsActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isReportsActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -430,7 +426,7 @@
                             </svg>
                             <span>Laporan &amp; Rekap</span>
                             @if($isReportsActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -441,7 +437,7 @@
                     <div class="relative w-full pl-5 {{ $isAuditLogsActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.audit-logs.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isAuditLogsActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isAuditLogsActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -450,7 +446,7 @@
                             </svg>
                             <span>Audit Log</span>
                             @if($isAuditLogsActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -465,7 +461,7 @@
                     <div class="relative w-full pl-5 {{ $isDashboardActive ? 'z-10' : '' }}">
                         <a href="{{ route('pic.dashboard') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isDashboardActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -477,7 +473,7 @@
                             </svg>
                             <span>Beranda</span>
                             @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -488,7 +484,7 @@
                     <div class="relative w-full pl-5 {{ $isLogbookActive ? 'z-10' : '' }}">
                         <a href="{{ route('pic.logbooks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isLogbookActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -497,7 +493,7 @@
                             </svg>
                             <span>Logbook Peserta</span>
                             @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -508,7 +504,7 @@
                     <div class="relative w-full pl-5 {{ $isTaskActive ? 'z-10' : '' }}">
                         <a href="{{ route('pic.tasks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isTaskActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isTaskActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -517,7 +513,7 @@
                             </svg>
                             <span>Kelola Penugasan</span>
                             @if($isTaskActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -532,7 +528,7 @@
                     <div class="relative w-full pl-5 {{ $isDashboardActive ? 'z-10' : '' }}">
                         <a href="{{ route('intern.dashboard') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isDashboardActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -544,7 +540,7 @@
                             </svg>
                             <span>Beranda</span>
                             @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -592,14 +588,14 @@
                             <div class="relative w-full pl-5 {{ $isInternAttendanceActive ? 'z-10' : '' }}">
                                 <a href="{{ route('intern.attendance.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isInternAttendanceActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                                     @if($isInternAttendanceActive)
-                                        <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
                                     <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isInternAttendanceActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
                                     <span>Presensi Masuk</span>
                                     @if($isInternAttendanceActive)
-                                        <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
@@ -610,14 +606,14 @@
                             <div class="relative w-full pl-5 {{ $isInternLeaveActive ? 'z-10' : '' }}">
                                 <a href="{{ route('intern.leave.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isInternLeaveActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                                     @if($isInternLeaveActive)
-                                        <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
                                     <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isInternLeaveActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
                                     <span>Pengajuan Izin</span>
                                     @if($isInternLeaveActive)
-                                        <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                             <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                         </span>
                                     @endif
@@ -630,7 +626,7 @@
                     <div class="relative w-full pl-5 {{ $isLogbookActive ? 'z-10' : '' }}">
                         <a href="{{ route('intern.logbooks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isLogbookActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -639,7 +635,7 @@
                             </svg>
                             <span>Logbook Harian</span>
                             @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -650,7 +646,7 @@
                     <div class="relative w-full pl-5 {{ $isTaskActive ? 'z-10' : '' }}">
                         <a href="{{ route('intern.tasks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isTaskActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isTaskActive)
-                                <span class="hidden lg:block absolute -top-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif
@@ -659,7 +655,7 @@
                             </svg>
                             <span>Penugasan Saya</span>
                             @if($isTaskActive)
-                                <span class="hidden lg:block absolute -bottom-5 right-0 w-5 h-5 pointer-events-none">
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
                             @endif

@@ -34,6 +34,8 @@ class ReportController extends Controller
         $internId = $request->query('intern_id') ? (int) $request->query('intern_id') : null;
         $startDate = $request->query('start_date', $now->copy()->startOfMonth()->format('Y-m-d'));
         $endDate = $request->query('end_date', $now->copy()->endOfMonth()->format('Y-m-d'));
+        $statusFilter = trim((string) $request->query('status', ''));
+        $search = trim((string) $request->query('search', ''));
 
         // Validasi format tanggal & tipe dasar jika ada query string yang dikirim
         if ($request->has('report_type') && ! in_array($reportType, ['attendance', 'leave', 'logbook', 'monitoring'], true)) {
@@ -53,14 +55,127 @@ class ReportController extends Controller
             internId: $internId
         );
 
+        $reportData = $this->applyPreviewFilters($reportData, $reportType, $statusFilter, $search);
+
         return view('admin.reports.index', [
             'interns' => $interns,
             'reportType' => $reportType,
             'internId' => $internId,
             'startDate' => $startDate,
             'endDate' => $endDate,
+            'statusFilter' => $statusFilter,
+            'search' => $search,
             'reportData' => $reportData,
         ]);
+    }
+
+    /**
+     * Menerapkan filter status kartu metrik dan pencarian teks pada data preview.
+     */
+    private function applyPreviewFilters(array $reportData, string $reportType, string $statusFilter, string $search): array
+    {
+        $needle = mb_strtolower($search);
+
+        if ($reportType === 'attendance' && isset($reportData['attendances'])) {
+            $reportData['attendances'] = collect($reportData['attendances'])
+                ->filter(function (array $row) use ($statusFilter, $needle): bool {
+                    $matchesStatus = match ($statusFilter) {
+                        'valid_presence' => in_array($row['status'] ?? '', ['Hadir', 'Terlambat'], true),
+                        'on_time' => ($row['status'] ?? '') === 'Hadir',
+                        'late' => ($row['status'] ?? '') === 'Terlambat',
+                        'absent' => ($row['status'] ?? '') === 'Tidak Hadir',
+                        default => true,
+                    };
+
+                    if (! $matchesStatus) {
+                        return false;
+                    }
+
+                    if ($needle === '') {
+                        return true;
+                    }
+
+                    $haystack = mb_strtolower(implode(' ', array_filter([
+                        $row['intern']?->name ?? '',
+                        $row['date']?->translatedFormat('d M Y') ?? '',
+                        $row['date']?->format('Y-m-d') ?? '',
+                        $row['status'] ?? '',
+                        $row['notes'] ?? '',
+                        $row['reviewer_name'] ?? '',
+                    ])));
+
+                    return str_contains($haystack, $needle);
+                })
+                ->values();
+        } elseif ($reportType === 'leave' && isset($reportData['leave_requests'])) {
+            $reportData['leave_requests'] = collect($reportData['leave_requests'])
+                ->filter(function ($row) use ($statusFilter, $needle): bool {
+                    $matchesStatus = match ($statusFilter) {
+                        'approved', 'pending', 'rejected' => $row->status === $statusFilter,
+                        default => true,
+                    };
+
+                    if (! $matchesStatus) {
+                        return false;
+                    }
+
+                    if ($needle === '') {
+                        return true;
+                    }
+
+                    $haystack = mb_strtolower(implode(' ', array_filter([
+                        $row->intern?->name ?? '',
+                        $row->type === 'sick' ? 'sakit' : 'izin',
+                        $row->reason ?? '',
+                        $row->status ?? '',
+                        $row->start_date?->translatedFormat('d M Y') ?? '',
+                        $row->end_date?->translatedFormat('d M Y') ?? '',
+                        $row->reviewer?->name ?? '',
+                    ])));
+
+                    return str_contains($haystack, $needle);
+                })
+                ->values();
+        } elseif ($reportType === 'logbook' && isset($reportData['entries'])) {
+            $reportData['entries'] = collect($reportData['entries'])
+                ->filter(function (array $row) use ($statusFilter, $needle): bool {
+                    $matchesStatus = match ($statusFilter) {
+                        'manual' => ($row['source_type'] ?? '') === 'manual',
+                        'task' => ($row['source_type'] ?? '') === 'task',
+                        default => true,
+                    };
+
+                    if (! $matchesStatus) {
+                        return false;
+                    }
+
+                    if ($needle === '') {
+                        return true;
+                    }
+
+                    $haystack = mb_strtolower(implode(' ', array_filter([
+                        $row['intern_name'] ?? '',
+                        $row['date']?->translatedFormat('d M Y') ?? '',
+                        $row['title'] ?? '',
+                        $row['description'] ?? '',
+                        $row['meta_info'] ?? '',
+                        $row['pic_in_charge'] ?? '',
+                    ])));
+
+                    return str_contains($haystack, $needle);
+                })
+                ->values();
+        } elseif ($reportType === 'monitoring' && isset($reportData['intern_summaries']) && $needle !== '') {
+            $reportData['intern_summaries'] = collect($reportData['intern_summaries'])
+                ->filter(function (array $row) use ($needle): bool {
+                    $name = mb_strtolower($row['intern']?->name ?? '');
+
+                    return str_contains($name, $needle);
+                })
+                ->values();
+        }
+
+        return $reportData;
     }
 
     /**

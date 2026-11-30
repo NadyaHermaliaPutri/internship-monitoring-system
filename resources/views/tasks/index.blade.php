@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Tugas Magang')
-@section('page-title', 'Penugasan & Pemantauan Tugas')
+@section('title', auth()->user()->isAdmin() ? 'Kelola Penugasan' : 'Tugas Magang')
+@section('page-title', auth()->user()->isAdmin() ? 'Kelola Penugasan' : 'Penugasan & Pemantauan Tugas')
 @section('page-subtitle', auth()->user()->isPic()
     ? 'Kelola pemberian tugas, batas waktu (deadline), dan pantau progres pengerjaan peserta bimbingan Anda'
     : (auth()->user()->isIntern()

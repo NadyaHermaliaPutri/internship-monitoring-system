@@ -87,7 +87,7 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 flex-shrink-0"></span>
                         <span class="truncate">{{ $taskSummary['in_progress'] }} Sedang Dikerjakan</span>
                     </span>
-                    <a href="{{ route('admin.logbooks.index') }}" class="text-[#015987] font-semibold hover:underline flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                    <a href="{{ route('admin.tasks.index') }}" class="text-[#015987] font-semibold hover:underline flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
                         Lihat Data &rsaquo;
                     </a>
                 </div>
