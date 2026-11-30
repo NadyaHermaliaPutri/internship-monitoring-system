@@ -116,68 +116,91 @@
         </div>
     </div>
 
-    <!-- 4. Ringkasan Statistik (Summary Cards) -->
+    <!-- 4. Ringkasan Statistik (Summary Cards Interaktif) -->
+    @php
+        $baseFilterParams = array_filter([
+            'report_type' => $reportType,
+            'intern_id'   => $internId,
+            'start_date'  => $startDate,
+            'end_date'    => $endDate,
+            'search'      => $search ?? '',
+        ], fn ($v) => $v !== null && $v !== '');
+        $activeStatus = $statusFilter ?? '';
+    @endphp
+
     @if($reportType === 'attendance')
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
-                <span class="text-[11px] font-bold text-slate-500 uppercase">Hari Kerja</span>
+            <a href="{{ route('admin.reports.index', $baseFilterParams) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === '' ? 'border-2 border-[#015987] ring-4 ring-[#015987]/10 shadow-sm' : 'border border-slate-200/80' }}">
+                <span class="text-[11px] font-bold text-slate-500 uppercase">Hari Kerja (Semua)</span>
                 <p class="text-2xl font-extrabold text-slate-800 mt-1">{{ $reportData['summary']['working_days_count'] ?? 0 }}</p>
-                <span class="text-[10px] text-slate-400">Dalam periode</span>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+                <span class="text-[10px] text-slate-400">Tampilkan semua data</span>
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'valid_presence' ? [] : ['status' => 'valid_presence'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'valid_presence' ? 'border-2 border-emerald-500 ring-4 ring-emerald-500/10 shadow-sm' : 'border border-slate-200/80 hover:border-emerald-300' }}">
                 <span class="text-[11px] font-bold text-emerald-700 uppercase">Total Hadir</span>
                 <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $reportData['summary']['total_valid_presence'] ?? 0 }}</p>
                 <span class="text-[10px] text-slate-400">Presensi valid</span>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'on_time' ? [] : ['status' => 'on_time'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'on_time' ? 'border-2 border-[#015987] ring-4 ring-[#015987]/10 shadow-sm' : 'border border-slate-200/80 hover:border-sky-300' }}">
                 <span class="text-[11px] font-bold text-sky-700 uppercase">Tepat Waktu</span>
                 <p class="text-2xl font-extrabold text-[#015987] mt-1">{{ $reportData['summary']['on_time_count'] ?? 0 }}</p>
                 <span class="text-[10px] text-slate-400">&lt; 08:05 WIB</span>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'late' ? [] : ['status' => 'late'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'late' ? 'border-2 border-amber-500 ring-4 ring-amber-500/10 shadow-sm' : 'border border-slate-200/80 hover:border-amber-300' }}">
                 <span class="text-[11px] font-bold text-amber-700 uppercase">Terlambat</span>
                 <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ $reportData['summary']['late_count'] ?? 0 }}</p>
                 <span class="text-[10px] text-slate-400">&ge; 08:05 WIB</span>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'absent' ? [] : ['status' => 'absent'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'absent' ? 'border-2 border-rose-500 ring-4 ring-rose-500/10 shadow-sm' : 'border border-slate-200/80 hover:border-rose-300' }}">
                 <span class="text-[11px] font-bold text-rose-700 uppercase">Tidak Hadir</span>
                 <p class="text-2xl font-extrabold text-rose-600 mt-1">{{ $reportData['summary']['absent_count'] ?? 0 }}</p>
                 <span class="text-[10px] text-slate-400">Hari kerja tanpa presensi</span>
-            </div>
+            </a>
         </div>
     @elseif($reportType === 'leave')
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            <a href="{{ route('admin.reports.index', $baseFilterParams) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === '' ? 'border-2 border-[#015987] ring-4 ring-[#015987]/10 shadow-sm' : 'border border-slate-200/80' }}">
                 <span class="text-[11px] font-bold text-slate-500 uppercase">Total Pengajuan</span>
                 <p class="text-2xl font-extrabold text-slate-800 mt-1">{{ $reportData['summary']['total_requests'] ?? 0 }}</p>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'approved' ? [] : ['status' => 'approved'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'approved' ? 'border-2 border-emerald-500 ring-4 ring-emerald-500/10 shadow-sm' : 'border border-slate-200/80 hover:border-emerald-300' }}">
                 <span class="text-[11px] font-bold text-emerald-700 uppercase">Disetujui</span>
                 <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $reportData['summary']['approved_count'] ?? 0 }}</p>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'pending' ? [] : ['status' => 'pending'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'pending' ? 'border-2 border-amber-500 ring-4 ring-amber-500/10 shadow-sm' : 'border border-slate-200/80 hover:border-amber-300' }}">
                 <span class="text-[11px] font-bold text-amber-700 uppercase">Menunggu Review</span>
                 <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ $reportData['summary']['pending_count'] ?? 0 }}</p>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'rejected' ? [] : ['status' => 'rejected'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'rejected' ? 'border-2 border-rose-500 ring-4 ring-rose-500/10 shadow-sm' : 'border border-slate-200/80 hover:border-rose-300' }}">
                 <span class="text-[11px] font-bold text-rose-700 uppercase">Ditolak</span>
                 <p class="text-2xl font-extrabold text-rose-600 mt-1">{{ $reportData['summary']['rejected_count'] ?? 0 }}</p>
-            </div>
+            </a>
         </div>
     @elseif($reportType === 'logbook')
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            <a href="{{ route('admin.reports.index', $baseFilterParams) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === '' ? 'border-2 border-[#015987] ring-4 ring-[#015987]/10 shadow-sm' : 'border border-slate-200/80' }}">
                 <span class="text-[11px] font-bold text-slate-500 uppercase">Total Aktivitas &amp; Tugas</span>
                 <p class="text-2xl font-extrabold text-slate-800 mt-1">{{ $reportData['summary']['total_items'] ?? 0 }}</p>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'manual' ? [] : ['status' => 'manual'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'manual' ? 'border-2 border-sky-500 ring-4 ring-sky-500/10 shadow-sm' : 'border border-slate-200/80 hover:border-sky-300' }}">
                 <span class="text-[11px] font-bold text-sky-700 uppercase">Logbook Manual</span>
                 <p class="text-2xl font-extrabold text-sky-600 mt-1">{{ $reportData['summary']['manual_logbooks_count'] ?? 0 }}</p>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200/80 p-4">
+            </a>
+            <a href="{{ route('admin.reports.index', array_merge($baseFilterParams, $activeStatus === 'task' ? [] : ['status' => 'task'])) }}"
+               class="bg-white rounded-xl p-4 transition-all duration-150 cursor-pointer hover:shadow-md hover:-translate-y-0.5 {{ $activeStatus === 'task' ? 'border-2 border-indigo-500 ring-4 ring-indigo-500/10 shadow-sm' : 'border border-slate-200/80 hover:border-indigo-300' }}">
                 <span class="text-[11px] font-bold text-indigo-700 uppercase">Tugas dari PIC</span>
                 <p class="text-2xl font-extrabold text-indigo-600 mt-1">{{ $reportData['summary']['tasks_count'] ?? 0 }}</p>
-            </div>
+            </a>
             <div class="bg-white rounded-xl border border-slate-200/80 p-4">
                 <span class="text-[11px] font-bold text-emerald-700 uppercase">Tugas Selesai</span>
                 <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $reportData['summary']['tasks_accepted_count'] ?? 0 }}</p>
@@ -202,9 +225,52 @@
 
     <!-- 5. Tabel Preview Data -->
     <div class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-sm font-bold text-slate-800">Preview Data Laporan</h2>
-            <span class="text-xs text-slate-400">Menampilkan seluruh rekaman sesuai filter aktif</span>
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-bold text-slate-800">Preview Data Laporan</h2>
+                <span class="text-xs text-slate-400">
+                    @if(! empty($statusFilter))
+                        Filter aktif: <strong class="text-[#015987]">{{ $statusFilter }}</strong> &bull;
+                        <a href="{{ route('admin.reports.index', $baseFilterParams) }}" class="text-rose-600 hover:underline font-medium">Reset status</a>
+                    @else
+                        Menampilkan seluruh rekaman sesuai filter aktif
+                    @endif
+                </span>
+            </div>
+
+            <!-- Search Bar Real-time & Server-side -->
+            <form method="GET" action="{{ route('admin.reports.index') }}" class="flex items-center gap-2 w-full sm:w-auto">
+                <input type="hidden" name="report_type" value="{{ $reportType }}">
+                @if($internId)
+                    <input type="hidden" name="intern_id" value="{{ $internId }}">
+                @endif
+                <input type="hidden" name="start_date" value="{{ $startDate }}">
+                <input type="hidden" name="end_date" value="{{ $endDate }}">
+                @if(! empty($statusFilter))
+                    <input type="hidden" name="status" value="{{ $statusFilter }}">
+                @endif
+
+                <div class="relative flex-1 sm:w-72">
+                    <input
+                        type="text"
+                        id="previewSearchInput"
+                        name="search"
+                        value="{{ $search ?? '' }}"
+                        oninput="filterPreviewTable(this.value)"
+                        placeholder="Cari nama peserta, tanggal, atau catatan..."
+                        class="w-full pl-9 pr-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#015987]/20 focus:border-[#015987] transition"
+                    >
+                    <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                @if(! empty($search))
+                    <a href="{{ route('admin.reports.index', array_merge(array_diff_key($baseFilterParams, ['search' => '']), ! empty($statusFilter) ? ['status' => $statusFilter] : [])) }}"
+                       class="px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                        Reset
+                    </a>
+                @endif
+            </form>
         </div>
 
         <div class="overflow-x-auto">
@@ -220,9 +286,9 @@
                             <th class="py-3 px-4">Catatan / Reviewer</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody id="previewTableBody" class="divide-y divide-slate-100">
                         @forelse($reportData['attendances'] as $idx => $row)
-                            <tr class="hover:bg-slate-50/50 transition">
+                            <tr data-preview-row class="hover:bg-slate-50/50 transition">
                                 <td class="py-3 px-4 text-center text-slate-400 font-medium">{{ $idx + 1 }}</td>
                                 <td class="py-3 px-4 font-semibold text-slate-800">{{ $row['date']->translatedFormat('d M Y') }}</td>
                                 <td class="py-3 px-4 font-bold text-slate-900">{{ $row['intern']->name }}</td>
@@ -265,9 +331,9 @@
                             <th class="py-3 px-4">Peninjau</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody id="previewTableBody" class="divide-y divide-slate-100">
                         @forelse($reportData['leave_requests'] as $idx => $row)
-                            <tr class="hover:bg-slate-50/50 transition">
+                            <tr data-preview-row class="hover:bg-slate-50/50 transition">
                                 <td class="py-3 px-4 text-center text-slate-400 font-medium">{{ $idx + 1 }}</td>
                                 <td class="py-3 px-4 font-bold text-slate-900">{{ $row->intern?->name ?? 'Peserta #' . $row->intern_user_id }}</td>
                                 <td class="py-3 px-4">
@@ -319,9 +385,9 @@
                             <th class="py-3 px-4">Penanggung Jawab</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody id="previewTableBody" class="divide-y divide-slate-100">
                         @forelse($reportData['entries'] as $idx => $row)
-                            <tr class="hover:bg-slate-50/50 transition">
+                            <tr data-preview-row class="hover:bg-slate-50/50 transition">
                                 <td class="py-3 px-4 text-center text-slate-400 font-medium">{{ $idx + 1 }}</td>
                                 <td class="py-3 px-4 font-semibold text-slate-800">
                                     {{ $row['date'] ? $row['date']->translatedFormat('d M Y') : '-' }}
@@ -374,9 +440,9 @@
                             <th class="py-2 px-3 text-center text-rose-700">Overdue</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody id="previewTableBody" class="divide-y divide-slate-100">
                         @forelse($reportData['intern_summaries'] as $idx => $row)
-                            <tr class="hover:bg-slate-50/50 transition">
+                            <tr data-preview-row class="hover:bg-slate-50/50 transition">
                                 <td class="py-3 px-4 text-center text-slate-400 font-medium">{{ $idx + 1 }}</td>
                                 <td class="py-3 px-4 font-bold text-slate-900">{{ $row['intern']->name }}</td>
                                 <td class="py-3 px-3 text-center font-bold text-emerald-700 border-l border-slate-100">{{ $row['valid_presence_count'] }}</td>
@@ -402,6 +468,38 @@
 </div>
 
 <script>
+function filterPreviewTable(query) {
+    const tbody = document.getElementById('previewTableBody');
+    if (!tbody) return;
+
+    const keyword = (query || '').trim().toLowerCase();
+    const rows = tbody.querySelectorAll('tr[data-preview-row]');
+    let visibleCount = 0;
+
+    rows.forEach((row) => {
+        const text = (row.textContent || '').toLowerCase();
+        const match = keyword === '' || text.includes(keyword);
+        row.style.display = match ? '' : 'none';
+        if (match) visibleCount++;
+    });
+
+    let emptyRow = tbody.querySelector('tr[data-client-empty]');
+    if (rows.length > 0 && visibleCount === 0) {
+        if (!emptyRow) {
+            const colCount = tbody.closest('table')?.querySelectorAll('thead tr:first-child th').length || 6;
+            emptyRow = document.createElement('tr');
+            emptyRow.setAttribute('data-client-empty', 'true');
+            emptyRow.innerHTML = `<td colspan="${colCount}" class="py-10 text-center text-slate-400">Tidak ada data yang cocok dengan pencarian "<span class="font-semibold text-slate-600"></span>".</td>`;
+            tbody.appendChild(emptyRow);
+        }
+        const span = emptyRow.querySelector('span');
+        if (span) span.textContent = query.trim();
+        emptyRow.style.display = '';
+    } else if (emptyRow) {
+        emptyRow.style.display = 'none';
+    }
+}
+
 function submitReportExport(targetUrl, openInNewTab) {
     const form = document.getElementById('reportFilterForm');
     if (!form) return;
