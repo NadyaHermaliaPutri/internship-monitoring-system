@@ -50,13 +50,44 @@ class Attendance extends Model
         return sprintf('https://www.google.com/maps?q=%s,%s', $this->latitude, $this->longitude);
     }
 
+    public function isInsideOffice(): bool
+    {
+        if (is_null($this->distance_meters)) {
+            return false;
+        }
+
+        $radiusMeters = (int) config('wantrace.geofencing.office_radius_meters', 100);
+
+        return $this->distance_meters <= $radiusMeters;
+    }
+
+    public function getLocationLabelAttribute(): string
+    {
+        return $this->isInsideOffice() ? 'Di Area Kantor' : 'Di Luar Area Kantor';
+    }
+
     public function getFormattedDistanceAttribute(): ?string
     {
         if (is_null($this->distance_meters)) {
             return null;
         }
 
-        return "{$this->distance_meters} m dari kantor";
+        if ($this->distance_meters >= 1000) {
+            return number_format($this->distance_meters / 1000, 1).' km';
+        }
+
+        return "{$this->distance_meters} m";
+    }
+
+    public function getFormattedLocationBadgeAttribute(): string
+    {
+        $dist = $this->formatted_distance;
+
+        if ($this->isInsideOffice()) {
+            return $dist ? "Di Area Kantor ({$dist})" : 'Di Area Kantor';
+        }
+
+        return $dist ? "Di Luar Kantor ({$dist})" : 'Di Luar Kantor';
     }
 
     /**

@@ -288,10 +288,17 @@
                             <td class="py-4 px-5 whitespace-nowrap">
                                 @if(! is_null($row->distance_meters))
                                     <div class="flex flex-col gap-1">
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 w-fit">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                            {{ $row->formatted_distance }}
-                                        </span>
+                                        @if($row->isInsideOffice())
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 w-fit">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                Di Kantor (WFO) &bull; {{ $row->formatted_distance }}
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 w-fit">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                Di Luar Kantor &bull; {{ $row->formatted_distance }}
+                                            </span>
+                                        @endif
                                         @if($row->google_maps_url)
                                             <a href="{{ $row->google_maps_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[10px] font-semibold text-[#015987] hover:underline">
                                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -346,7 +353,7 @@
                                 @if(! $row->isRejected())
                                     <button 
                                         type="button" 
-                                        onclick="openCorrectionModal('{{ $row->id }}', '{{ $row->intern->name }}', '{{ $row->status }}', '{{ addslashes($row->notes ?? '') }}', '{{ route('admin.attendance.update', $row) }}', '{{ $row->latitude ?? '' }}', '{{ $row->longitude ?? '' }}', '{{ $row->formatted_distance ?? '' }}', '{{ $row->google_maps_url ?? '' }}')"
+                                        onclick="openCorrectionModal('{{ $row->id }}', '{{ $row->intern->name }}', '{{ $row->status }}', '{{ addslashes($row->notes ?? '') }}', '{{ route('admin.attendance.update', $row) }}', '{{ $row->latitude ?? '' }}', '{{ $row->longitude ?? '' }}', '{{ addslashes($row->formatted_location_badge) }}', '{{ $row->google_maps_url ?? '' }}')"
                                         class="px-2.5 py-1 text-[11px] font-semibold text-[#015987] bg-sky-50 border border-sky-200/80 rounded-lg hover:bg-sky-100 transition shadow-2xs">
                                         Koreksi
                                     </button>

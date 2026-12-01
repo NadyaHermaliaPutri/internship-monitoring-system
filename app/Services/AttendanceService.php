@@ -115,16 +115,9 @@ class AttendanceService
 
         $officeLat = (float) config('wantrace.geofencing.office_latitude', -6.200000);
         $officeLng = (float) config('wantrace.geofencing.office_longitude', 106.816666);
-        $radiusMeters = (int) config('wantrace.geofencing.office_radius_meters', 100);
 
         $distance = $this->calculateDistance($latitude, $longitude, $officeLat, $officeLng);
         $distanceMeters = (int) round($distance);
-
-        if ($distance > $radiusMeters) {
-            throw ValidationException::withMessages([
-                'latitude' => 'Anda berada di luar area kantor PT WAN Teknologi Internasional (terdeteksi berjarak '.$distanceMeters.' meter, radius maksimal '.$radiusMeters.' meter).',
-            ]);
-        }
 
         if ($isResubmission) {
             // Kasus Resubmission: Presensi hari ini sebelumnya ditolak HR, peserta foto ulang

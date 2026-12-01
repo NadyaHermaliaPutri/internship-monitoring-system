@@ -688,7 +688,7 @@
     let detectedLat = null;
     let detectedLng = null;
     let detectedAccuracy = null;
-    let isGpsInsideRadius = false;
+    let hasValidGps = false;
 
     const GEOFENCE_CFG = @json(config('wantrace.geofencing'));
 
@@ -702,16 +702,23 @@
         return 2 * R * Math.asin(Math.sqrt(a));
     }
 
+    function formatDistanceText(meters) {
+        if (meters >= 1000) {
+            return `${(meters / 1000).toFixed(1)} km`;
+        }
+        return `${meters} m`;
+    }
+
     function syncShutterAndSubmitState() {
         const btnShutter = document.getElementById('btnShutter');
         const btnSubmit = document.getElementById('btnSubmitAttendance');
         const cameraReady = Boolean(mediaStream);
 
         if (btnShutter) {
-            btnShutter.disabled = !(cameraReady && isGpsInsideRadius);
+            btnShutter.disabled = !(cameraReady && hasValidGps);
         }
         if (btnSubmit) {
-            btnSubmit.disabled = !isGpsInsideRadius;
+            btnSubmit.disabled = !hasValidGps;
         }
     }
 
@@ -736,6 +743,12 @@
                 title: 'font-bold text-emerald-800',
                 desc: 'text-[11px] text-emerald-700',
             },
+            outside: {
+                box: 'max-w-xl mx-auto p-3.5 rounded-xl border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs',
+                icon: 'w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center flex-shrink-0',
+                title: 'font-bold text-amber-800',
+                desc: 'text-[11px] text-amber-700',
+            },
             error: {
                 box: 'max-w-xl mx-auto p-3.5 rounded-xl border border-rose-200 bg-rose-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs',
                 icon: 'w-7 h-7 rounded-lg bg-rose-500 text-white flex items-center justify-center flex-shrink-0',
@@ -759,14 +772,14 @@
 
     function detectGpsLocation() {
         if (!navigator.geolocation) {
-            isGpsInsideRadius = false;
+            hasValidGps = false;
             setGpsUi('error', 'Browser Tidak Mendukung GPS', 'Perangkat atau browser Anda tidak mendukung Geolocation API.', true);
             syncShutterAndSubmitState();
             return;
         }
 
-        isGpsInsideRadius = false;
-        setGpsUi('loading', 'Sedang mendeteksi lokasi GPS...', 'Mohon tunggu, sistem sedang memverifikasi jarak Anda ke kantor PT WAN.', false);
+        hasValidGps = false;
+        setGpsUi('loading', 'Sedang mendeteksi lokasi GPS...', 'Mohon tunggu, sistem sedang mencatat koordinat lokasi Anda.', false);
         syncShutterAndSubmitState();
 
         navigator.geolocation.getCurrentPosition(
@@ -774,6 +787,7 @@
                 detectedLat = pos.coords.latitude;
                 detectedLng = pos.coords.longitude;
                 detectedAccuracy = pos.coords.accuracy ?? null;
+                hasValidGps = true;
 
                 const dist = Math.round(haversineMeters(
                     detectedLat,
@@ -782,28 +796,27 @@
                     Number(GEOFENCE_CFG.office_longitude)
                 ));
                 const maxRadius = Number(GEOFENCE_CFG.office_radius_meters || 100);
+                const distLabel = formatDistanceText(dist);
 
                 if (dist <= maxRadius) {
-                    isGpsInsideRadius = true;
                     setGpsUi(
                         'valid',
-                        'Lokasi di dalam area kantor',
-                        `Terdeteksi berjarak sekitar ${dist} meter dari kantor PT WAN (batas ${maxRadius} m).`,
+                        `Di Area Kantor (${distLabel} dari kantor)`,
+                        `Lokasi Anda berada di dalam area kantor PT WAN (radius ${maxRadius} m).`,
                         false
                     );
                 } else {
-                    isGpsInsideRadius = false;
                     setGpsUi(
-                        'error',
-                        `Di luar area kantor (${dist} meter)`,
-                        `Jarak Anda ${dist} m melebihi batas radius kantor (${maxRadius} m). Presensi tidak dapat dikirim.`,
+                        'outside',
+                        `Lokasi Anda: Di Luar Area Kantor (${distLabel} dari kantor)`,
+                        'Anda tetap dapat melakukan presensi (cantumkan keterangan jika WFH/dinas luar).',
                         true
                     );
                 }
                 syncShutterAndSubmitState();
             },
             (err) => {
-                isGpsInsideRadius = false;
+                hasValidGps = false;
                 detectedLat = null;
                 detectedLng = null;
                 let msg = 'Izin lokasi ditolak atau GPS perangkat sedang mati.';
@@ -975,8 +988,8 @@
             return;
         }
 
-        if (detectedLat === null || detectedLng === null || !isGpsInsideRadius) {
-            alert('Lokasi GPS belum terdeteksi atau berada di luar radius area kantor.');
+        if (detectedLat === null || detectedLng === null || !hasValidGps) {
+            alert('Lokasi GPS belum terdeteksi. Pastikan izin lokasi browser diaktifkan.');
             return;
         }
 

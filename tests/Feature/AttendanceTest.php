@@ -970,6 +970,11 @@ class AttendanceTest extends TestCase
     public function test_checkin_succeeds_when_coordinates_are_within_office_radius(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-20 07:55:00', 'Asia/Jakarta'));
+        config([
+            'wantrace.geofencing.office_latitude' => -6.200000,
+            'wantrace.geofencing.office_longitude' => 106.816666,
+            'wantrace.geofencing.office_radius_meters' => 100,
+        ]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
         // Sekitar ~22 meter dari (-6.200000, 106.816666) -> dalam radius 100 m
@@ -989,20 +994,32 @@ class AttendanceTest extends TestCase
         $this->assertStringContainsString('google.com/maps', $attendance->google_maps_url);
     }
 
-    public function test_checkin_fails_when_coordinates_are_outside_office_radius(): void
+    public function test_checkin_succeeds_outside_office_radius_and_records_distance_and_notes(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-20 07:55:00', 'Asia/Jakarta'));
+        config([
+            'wantrace.geofencing.office_latitude' => -6.200000,
+            'wantrace.geofencing.office_longitude' => 106.816666,
+            'wantrace.geofencing.office_radius_meters' => 100,
+        ]);
         $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
 
-        // Koordinat jauh (~1.5 km dari kantor) -> harus ditolak dengan ValidationException
+        // Koordinat jauh (~1.7 km dari kantor) -> tetap berhasil & tercatat transparan
         $response = $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie_far.jpg'),
+            'notes' => 'Dinas luar di lokasi klien',
             'latitude' => -6.215000,
             'longitude' => 106.820000,
         ]);
 
-        $response->assertSessionHasErrors('latitude');
-        $this->assertEquals(0, Attendance::where('intern_user_id', $intern->id)->count());
+        $response->assertRedirect('/intern/presensi');
+        $response->assertSessionHas('success');
+
+        $attendance = Attendance::where('intern_user_id', $intern->id)->firstOrFail();
+        $this->assertGreaterThan(100, $attendance->distance_meters);
+        $this->assertFalse($attendance->isInsideOffice());
+        $this->assertEquals('Di Luar Area Kantor', $attendance->location_label);
+        $this->assertEquals('Dinas luar di lokasi klien', $attendance->notes);
     }
 
     public function test_checkin_fails_validation_when_coordinates_are_missing(): void
