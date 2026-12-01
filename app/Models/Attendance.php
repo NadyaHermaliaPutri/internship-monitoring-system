@@ -25,6 +25,9 @@ class Attendance extends Model
         'photo_media_id',
         'reviewed_by',
         'notes',
+        'latitude',
+        'longitude',
+        'distance_meters',
     ];
 
     protected function casts(): array
@@ -32,7 +35,28 @@ class Attendance extends Model
         return [
             'attendance_date' => 'date',
             'checked_in_at' => 'datetime',
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'distance_meters' => 'integer',
         ];
+    }
+
+    public function getGoogleMapsUrlAttribute(): ?string
+    {
+        if (is_null($this->latitude) || is_null($this->longitude)) {
+            return null;
+        }
+
+        return sprintf('https://www.google.com/maps?q=%s,%s', $this->latitude, $this->longitude);
+    }
+
+    public function getFormattedDistanceAttribute(): ?string
+    {
+        if (is_null($this->distance_meters)) {
+            return null;
+        }
+
+        return "{$this->distance_meters} m dari kantor";
     }
 
     /**

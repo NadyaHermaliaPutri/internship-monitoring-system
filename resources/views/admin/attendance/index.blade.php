@@ -229,6 +229,7 @@
                         <th class="py-4 px-5">Waktu Masuk (WIB)</th>
                         <th class="py-4 px-5 text-center">Foto Bukti</th>
                         <th class="py-4 px-5">Status</th>
+                        <th class="py-4 px-5">Lokasi &amp; Jarak</th>
                         <th class="py-4 px-5">Catatan / Review</th>
                         <th class="py-4 px-6 text-right">Aksi</th>
                     </tr>
@@ -283,7 +284,30 @@
                                 @endif
                             </td>
 
-                            <!-- 5. Catatan / Status Koreksi HR -->
+                            <!-- 5. Lokasi & Jarak Geofencing -->
+                            <td class="py-4 px-5 whitespace-nowrap">
+                                @if(! is_null($row->distance_meters))
+                                    <div class="flex flex-col gap-1">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 w-fit">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            {{ $row->formatted_distance }}
+                                        </span>
+                                        @if($row->google_maps_url)
+                                            <a href="{{ $row->google_maps_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[10px] font-semibold text-[#015987] hover:underline">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                </svg>
+                                                <span>Buka Maps</span>
+                                            </a>
+                                        @endif
+                                    </div>
+                                @else
+                                    <span class="text-[11px] text-slate-400 italic">-</span>
+                                @endif
+                            </td>
+
+                            <!-- 6. Catatan / Status Koreksi HR -->
                             <td class="py-4 px-5 max-w-xs">
                                 @if($row->isRejected())
                                     <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200/80 mb-1">
@@ -322,7 +346,7 @@
                                 @if(! $row->isRejected())
                                     <button 
                                         type="button" 
-                                        onclick="openCorrectionModal('{{ $row->id }}', '{{ $row->intern->name }}', '{{ $row->status }}', '{{ addslashes($row->notes ?? '') }}', '{{ route('admin.attendance.update', $row) }}')"
+                                        onclick="openCorrectionModal('{{ $row->id }}', '{{ $row->intern->name }}', '{{ $row->status }}', '{{ addslashes($row->notes ?? '') }}', '{{ route('admin.attendance.update', $row) }}', '{{ $row->latitude ?? '' }}', '{{ $row->longitude ?? '' }}', '{{ $row->formatted_distance ?? '' }}', '{{ $row->google_maps_url ?? '' }}')"
                                         class="px-2.5 py-1 text-[11px] font-semibold text-[#015987] bg-sky-50 border border-sky-200/80 rounded-lg hover:bg-sky-100 transition shadow-2xs">
                                         Koreksi
                                     </button>
@@ -343,7 +367,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-12 text-center text-slate-400">
+                            <td colspan="7" class="py-12 text-center text-slate-400">
                                 <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-2">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
@@ -391,6 +415,15 @@
         <form id="correctionForm" method="POST" action="" class="p-6 space-y-4">
             @csrf
             @method('PATCH')
+
+            <!-- Informasi Lokasi GPS Peserta -->
+            <div id="corrLocationBox" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] space-y-1">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-600">Lokasi GPS Presensi</span>
+                    <a id="corrMapsLink" href="#" target="_blank" rel="noopener noreferrer" class="font-bold text-[#015987] hover:underline">Buka Google Maps &rsaquo;</a>
+                </div>
+                <p id="corrLocationMeta" class="text-slate-500">-</p>
+            </div>
 
             <!-- Pilihan Status Baru -->
             <div class="space-y-1.5">
@@ -519,17 +552,30 @@
         document.getElementById('imagePreviewModal').classList.add('hidden');
     }
 
-    function openCorrectionModal(attendanceId, internName, status, notes, updateUrl) {
+    function openCorrectionModal(attendanceId, internName, status, notes, updateUrl, lat = '', lng = '', distanceLabel = '', mapsUrl = '') {
         const modal = document.getElementById('correctionModal');
         const form = document.getElementById('correctionForm');
         const subtitle = document.getElementById('correctionModalSubtitle');
         const statusSelect = document.getElementById('corrStatus');
         const notesTextarea = document.getElementById('corrNotes');
+        const locBox = document.getElementById('corrLocationBox');
+        const locMeta = document.getElementById('corrLocationMeta');
+        const mapsLink = document.getElementById('corrMapsLink');
 
         form.action = updateUrl;
         subtitle.innerText = 'Peserta: ' + internName;
         statusSelect.value = status;
         notesTextarea.value = notes || '';
+
+        if (locBox && locMeta && mapsLink) {
+            if (lat && lng) {
+                locMeta.innerText = `${distanceLabel || 'Terdeteksi'} (${lat}, ${lng})`;
+                mapsLink.href = mapsUrl || `https://www.google.com/maps?q=${lat},${lng}`;
+                locBox.classList.remove('hidden');
+            } else {
+                locBox.classList.add('hidden');
+            }
+        }
 
         modal.classList.remove('hidden');
     }

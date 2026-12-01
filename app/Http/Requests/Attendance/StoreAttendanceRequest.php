@@ -33,6 +33,9 @@ class StoreAttendanceRequest extends FormRequest
                 "max:{$maxSizeKb}",
             ],
             'notes' => ['nullable', 'string', 'max:500'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'accuracy' => ['nullable', 'numeric'],
         ];
     }
 
@@ -50,6 +53,12 @@ class StoreAttendanceRequest extends FormRequest
             'photo.mimes' => 'Format foto harus berupa JPG, JPEG, PNG, atau WEBP.',
             'photo.max' => 'Ukuran file foto selfie maksimal 2 MB.',
             'notes.max' => 'Catatan presensi tidak boleh lebih dari 500 karakter.',
+            'latitude.required' => 'Koordinat lokasi GPS (latitude) wajib terdeteksi sebelum presensi.',
+            'latitude.numeric' => 'Format koordinat latitude tidak valid.',
+            'latitude.between' => 'Koordinat latitude harus berada di antara -90 dan 90.',
+            'longitude.required' => 'Koordinat lokasi GPS (longitude) wajib terdeteksi sebelum presensi.',
+            'longitude.numeric' => 'Format koordinat longitude tidak valid.',
+            'longitude.between' => 'Koordinat longitude harus berada di antara -180 dan 180.',
         ];
     }
 }

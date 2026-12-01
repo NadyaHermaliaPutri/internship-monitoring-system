@@ -13,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class AttendanceService
@@ -24,16 +25,46 @@ class AttendanceService
     ) {}
 
     /**
+     * Menghitung jarak geodesik antara dua titik koordinat GPS (dalam meter) menggunakan formula Haversine.
+     */
+    public function calculateDistance(float $latFrom, float $lngFrom, float $latTo, float $lngTo): float
+    {
+        $earthRadiusMeters = 6371000.0;
+
+        $latFromRad = deg2rad($latFrom);
+        $lngFromRad = deg2rad($lngFrom);
+        $latToRad = deg2rad($latTo);
+        $lngToRad = deg2rad($lngTo);
+
+        $latDelta = $latToRad - $latFromRad;
+        $lngDelta = $lngToRad - $lngFromRad;
+
+        $angle = 2 * asin(sqrt(
+            pow(sin($latDelta / 2), 2) +
+            cos($latFromRad) * cos($latToRad) * pow(sin($lngDelta / 2), 2)
+        ));
+
+        return $angle * $earthRadiusMeters;
+    }
+
+    /**
      * Memproses check-in harian peserta magang.
      *
      * @param User $intern
      * @param UploadedFile|string $photoData (bisa file upload atau base64 webcam)
      * @param string|null $notes
+     * @param float|null $latitude
+     * @param float|null $longitude
      * @return Attendance
-     * @throws InvalidArgumentException
+     * @throws InvalidArgumentException|ValidationException
      */
-    public function checkIn(User $intern, UploadedFile|string $photoData, ?string $notes = null): Attendance
-    {
+    public function checkIn(
+        User $intern,
+        UploadedFile|string $photoData,
+        ?string $notes = null,
+        ?float $latitude = null,
+        ?float $longitude = null
+    ): Attendance {
         if (! $intern->isIntern()) {
             throw new InvalidArgumentException('Hanya pengguna dengan peran Peserta Magang yang dapat melakukan presensi.');
         }
@@ -75,9 +106,29 @@ class AttendanceService
             }
         }
 
+        // 3b. Validasi Geofencing GPS Kantor PT WAN (Formula Haversine)
+        if (is_null($latitude) || is_null($longitude)) {
+            throw ValidationException::withMessages([
+                'latitude' => 'Koordinat lokasi GPS wajib terdeteksi untuk melakukan presensi.',
+            ]);
+        }
+
+        $officeLat = (float) config('wantrace.geofencing.office_latitude', -6.200000);
+        $officeLng = (float) config('wantrace.geofencing.office_longitude', 106.816666);
+        $radiusMeters = (int) config('wantrace.geofencing.office_radius_meters', 100);
+
+        $distance = $this->calculateDistance($latitude, $longitude, $officeLat, $officeLng);
+        $distanceMeters = (int) round($distance);
+
+        if ($distance > $radiusMeters) {
+            throw ValidationException::withMessages([
+                'latitude' => 'Anda berada di luar area kantor PT WAN Teknologi Internasional (terdeteksi berjarak '.$distanceMeters.' meter, radius maksimal '.$radiusMeters.' meter).',
+            ]);
+        }
+
         if ($isResubmission) {
             // Kasus Resubmission: Presensi hari ini sebelumnya ditolak HR, peserta foto ulang
-            return DB::transaction(function () use ($intern, $photoData, $existing) {
+            return DB::transaction(function () use ($intern, $photoData, $existing, $latitude, $longitude, $distanceMeters) {
                 if ($photoData instanceof UploadedFile) {
                     $media = $this->mediaStorageService->storeUploadedFile($photoData, $intern, 'attendance_photo');
                 } else {
@@ -88,13 +139,16 @@ class AttendanceService
                 $oldNotes = $existing->notes;
                 $oldVerificationStatus = $existing->verification_status;
 
-                // Update record yang sama: ganti photo_media_id, set verification_status ke 'submitted'
+                // Update record yang sama: ganti photo_media_id, perbarui GPS, set verification_status ke 'submitted'
                 // checked_in_at dan status (on_time/late) TETAP MEMPERTAHANKAN WAKTU DAN STATUS AWAL
                 $existing->update([
                     'photo_media_id' => $media->id,
                     'verification_status' => 'submitted',
                     'reviewed_by' => null,
                     'notes' => null,
+                    'latitude' => $latitude,
+                    'longitude' => $longitude,
+                    'distance_meters' => $distanceMeters,
                 ]);
 
                 // Catat ke audit log
@@ -106,10 +160,16 @@ class AttendanceService
                         'photo_media_id' => $oldPhotoMediaId,
                         'verification_status' => $oldVerificationStatus,
                         'rejection_notes' => $oldNotes,
+                        'latitude' => $existing->getOriginal('latitude'),
+                        'longitude' => $existing->getOriginal('longitude'),
+                        'distance_meters' => $existing->getOriginal('distance_meters'),
                     ],
                     newValues: [
                         'photo_media_id' => $media->id,
                         'verification_status' => 'submitted',
+                        'latitude' => $latitude,
+                        'longitude' => $longitude,
+                        'distance_meters' => $distanceMeters,
                     ],
                     actor: $intern
                 );
@@ -133,7 +193,7 @@ class AttendanceService
 
         // 5. Simpan transaksi (MediaFile + Attendance) dengan penanganan race condition
         try {
-            return DB::transaction(function () use ($intern, $photoData, $todayDate, $now, $status, $notes) {
+            return DB::transaction(function () use ($intern, $photoData, $todayDate, $now, $status, $notes, $latitude, $longitude, $distanceMeters) {
                 if ($photoData instanceof UploadedFile) {
                     $media = $this->mediaStorageService->storeUploadedFile($photoData, $intern, 'attendance_photo');
                 } else {
@@ -149,6 +209,9 @@ class AttendanceService
                     'photo_media_id' => $media->id,
                     'reviewed_by' => null,
                     'notes' => $notes,
+                    'latitude' => $latitude,
+                    'longitude' => $longitude,
+                    'distance_meters' => $distanceMeters,
                 ]);
 
                 DB::afterCommit(function () use ($attendance, $intern) {

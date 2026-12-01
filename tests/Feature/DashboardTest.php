@@ -230,7 +230,7 @@ class DashboardTest extends TestCase
         $response->assertSee('1 Menunggu');
         $response->assertSee('Jam Masuk');
         $response->assertSee('Foto Bukti');
-        $response->assertSee('PIC Mentor Aktif');
+        $response->assertSee('Kehadiran Hari Ini');
         $response->assertSee('Pengajuan Izin &amp; Sakit', false);
     }
 

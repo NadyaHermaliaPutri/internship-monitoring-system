@@ -14,6 +14,7 @@ use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
@@ -150,6 +151,8 @@ class AttendanceController extends Controller
         try {
             $photoFile = $request->file('photo');
             $notes = $request->input('notes');
+            $latitude = (float) $request->input('latitude');
+            $longitude = (float) $request->input('longitude');
 
             $todayDate = $this->calendarService->getNow()->format('Y-m-d');
             $wasRejected = Attendance::where('intern_user_id', $intern->id)
@@ -157,7 +160,13 @@ class AttendanceController extends Controller
                 ->where('verification_status', 'rejected')
                 ->exists();
 
-            $attendance = $this->attendanceService->checkIn($intern, $photoFile, $notes);
+            $attendance = $this->attendanceService->checkIn(
+                intern: $intern,
+                photoData: $photoFile,
+                notes: $notes,
+                latitude: $latitude,
+                longitude: $longitude
+            );
 
             $timeFormatted = $attendance->checked_in_at->format('H:i:s');
             $statusLabel = $attendance->isOnTime() ? 'Tepat Waktu' : 'Terlambat';
@@ -169,6 +178,8 @@ class AttendanceController extends Controller
             return redirect()
                 ->route('intern.attendance.index')
                 ->with('success', $successMessage);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
             return redirect()
                 ->route('intern.attendance.index')
