@@ -36,6 +36,8 @@ class AttendanceTest extends TestCase
 
         $response = $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => $photo,
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ]);
 
         $response->assertRedirect('/intern/presensi');
@@ -65,6 +67,8 @@ class AttendanceTest extends TestCase
 
         $this->actingAs($intern1)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie1.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertSessionHas('success');
 
         $this->assertDatabaseHas('attendance', [
@@ -78,6 +82,8 @@ class AttendanceTest extends TestCase
 
         $this->actingAs($intern2)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie2.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertSessionHas('success');
 
         $this->assertDatabaseHas('attendance', [
@@ -91,6 +97,8 @@ class AttendanceTest extends TestCase
 
         $this->actingAs($intern3)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie3.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertSessionHas('success');
 
         $this->assertDatabaseHas('attendance', [
@@ -107,6 +115,8 @@ class AttendanceTest extends TestCase
         // Check-in pertama sukses
         $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie_first.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertSessionHas('success');
 
         $this->assertEquals(1, Attendance::where('intern_user_id', $intern->id)->count());
@@ -114,6 +124,8 @@ class AttendanceTest extends TestCase
         // Check-in kedua pada hari yang sama ditolak
         $secondResponse = $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie_second.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ]);
 
         $secondResponse->assertSessionHas('error');
@@ -129,6 +141,8 @@ class AttendanceTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-21 08:00:00', 'Asia/Jakarta'));
         $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertSessionHas('error');
         $this->assertEquals(0, Attendance::count());
 
@@ -142,6 +156,8 @@ class AttendanceTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-18 08:00:00', 'Asia/Jakarta'));
         $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertSessionHas('error');
         $this->assertEquals(0, Attendance::count());
 
@@ -155,6 +171,8 @@ class AttendanceTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-22 08:00:00', 'Asia/Jakarta'));
         $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertSessionHas('success');
         $this->assertEquals(1, Attendance::count());
     }
@@ -194,6 +212,8 @@ class AttendanceTest extends TestCase
         // Intern mencoba check-in padahal izinnya sudah disetujui => ditolak
         $response = $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ]);
 
         $response->assertSessionHas('error');
@@ -434,6 +454,8 @@ class AttendanceTest extends TestCase
 
         $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => $firstPhoto,
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertSessionHas('success', 'Presensi masuk berhasil dicatat pada pukul 08:02:00 WIB dengan status Tepat Waktu.');
 
         $attendance = Attendance::where('intern_user_id', $intern->id)->first();
@@ -466,6 +488,8 @@ class AttendanceTest extends TestCase
         $resubmitRes = $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => $secondPhoto,
             'notes' => 'Foto ulang dengan pencahayaan jelas',
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ]);
         $resubmitRes->assertSessionHas('success', 'Foto presensi ulang berhasil dikirim.');
 
@@ -827,6 +851,8 @@ class AttendanceTest extends TestCase
         $postRes = $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => $newPhoto,
             'notes' => 'Foto di tempat terang.',
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ]);
 
         $postRes->assertRedirect('/intern/presensi');
@@ -939,5 +965,73 @@ class AttendanceTest extends TestCase
         $page2->assertViewHas('attendances', function ($paginator) {
             return $paginator->currentPage() === 2 && $paginator->count() === 1;
         });
+    }
+
+    public function test_checkin_succeeds_when_coordinates_are_within_office_radius(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-20 07:55:00', 'Asia/Jakarta'));
+        config([
+            'wantrace.geofencing.office_latitude' => -6.200000,
+            'wantrace.geofencing.office_longitude' => 106.816666,
+            'wantrace.geofencing.office_radius_meters' => 100,
+        ]);
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        // Sekitar ~22 meter dari (-6.200000, 106.816666) -> dalam radius 100 m
+        $response = $this->actingAs($intern)->post('/intern/presensi', [
+            'photo' => UploadedFile::fake()->image('selfie_near.jpg'),
+            'latitude' => -6.200150,
+            'longitude' => 106.816800,
+        ]);
+
+        $response->assertRedirect('/intern/presensi');
+        $response->assertSessionHas('success');
+
+        $attendance = Attendance::where('intern_user_id', $intern->id)->firstOrFail();
+        $this->assertNotNull($attendance->latitude);
+        $this->assertNotNull($attendance->longitude);
+        $this->assertLessThanOrEqual(100, $attendance->distance_meters);
+        $this->assertStringContainsString('google.com/maps', $attendance->google_maps_url);
+    }
+
+    public function test_checkin_succeeds_outside_office_radius_and_records_distance_and_notes(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-20 07:55:00', 'Asia/Jakarta'));
+        config([
+            'wantrace.geofencing.office_latitude' => -6.200000,
+            'wantrace.geofencing.office_longitude' => 106.816666,
+            'wantrace.geofencing.office_radius_meters' => 100,
+        ]);
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        // Koordinat jauh (~1.7 km dari kantor) -> tetap berhasil & tercatat transparan
+        $response = $this->actingAs($intern)->post('/intern/presensi', [
+            'photo' => UploadedFile::fake()->image('selfie_far.jpg'),
+            'notes' => 'Dinas luar di lokasi klien',
+            'latitude' => -6.215000,
+            'longitude' => 106.820000,
+        ]);
+
+        $response->assertRedirect('/intern/presensi');
+        $response->assertSessionHas('success');
+
+        $attendance = Attendance::where('intern_user_id', $intern->id)->firstOrFail();
+        $this->assertGreaterThan(100, $attendance->distance_meters);
+        $this->assertFalse($attendance->isInsideOffice());
+        $this->assertEquals('Di Luar Area Kantor', $attendance->location_label);
+        $this->assertEquals('Dinas luar di lokasi klien', $attendance->notes);
+    }
+
+    public function test_checkin_fails_validation_when_coordinates_are_missing(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-20 07:55:00', 'Asia/Jakarta'));
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        $response = $this->actingAs($intern)->post('/intern/presensi', [
+            'photo' => UploadedFile::fake()->image('selfie_no_gps.jpg'),
+        ]);
+
+        $response->assertSessionHasErrors(['latitude', 'longitude']);
+        $this->assertEquals(0, Attendance::where('intern_user_id', $intern->id)->count());
     }
 }

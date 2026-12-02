@@ -20,6 +20,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Konfigurasi Geofencing GPS Kantor PT WAN Teknologi Internasional
+    |--------------------------------------------------------------------------
+    */
+    'geofencing' => [
+        'office_latitude' => (float) env('OFFICE_LATITUDE', -6.200000),
+        'office_longitude' => (float) env('OFFICE_LONGITUDE', 106.816666),
+        'office_radius_meters' => (int) env('OFFICE_RADIUS_METERS', 100),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Konfigurasi Unggah Berkas & Dokumen Bukti (Private Local Storage)
     |--------------------------------------------------------------------------
     | Batas ukuran file dan MIME yang diizinkan sesuai keputusan modul.

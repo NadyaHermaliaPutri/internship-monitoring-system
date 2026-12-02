@@ -25,6 +25,9 @@ class Attendance extends Model
         'photo_media_id',
         'reviewed_by',
         'notes',
+        'latitude',
+        'longitude',
+        'distance_meters',
     ];
 
     protected function casts(): array
@@ -32,7 +35,59 @@ class Attendance extends Model
         return [
             'attendance_date' => 'date',
             'checked_in_at' => 'datetime',
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'distance_meters' => 'integer',
         ];
+    }
+
+    public function getGoogleMapsUrlAttribute(): ?string
+    {
+        if (is_null($this->latitude) || is_null($this->longitude)) {
+            return null;
+        }
+
+        return sprintf('https://www.google.com/maps?q=%s,%s', $this->latitude, $this->longitude);
+    }
+
+    public function isInsideOffice(): bool
+    {
+        if (is_null($this->distance_meters)) {
+            return false;
+        }
+
+        $radiusMeters = (int) config('wantrace.geofencing.office_radius_meters', 100);
+
+        return $this->distance_meters <= $radiusMeters;
+    }
+
+    public function getLocationLabelAttribute(): string
+    {
+        return $this->isInsideOffice() ? 'Di Area Kantor' : 'Di Luar Area Kantor';
+    }
+
+    public function getFormattedDistanceAttribute(): ?string
+    {
+        if (is_null($this->distance_meters)) {
+            return null;
+        }
+
+        if ($this->distance_meters >= 1000) {
+            return number_format($this->distance_meters / 1000, 1).' km';
+        }
+
+        return "{$this->distance_meters} m";
+    }
+
+    public function getFormattedLocationBadgeAttribute(): string
+    {
+        $dist = $this->formatted_distance;
+
+        if ($this->isInsideOffice()) {
+            return $dist ? "Di Area Kantor ({$dist})" : 'Di Area Kantor';
+        }
+
+        return $dist ? "Di Luar Kantor ({$dist})" : 'Di Luar Kantor';
     }
 
     /**

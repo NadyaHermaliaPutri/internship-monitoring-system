@@ -364,6 +364,29 @@
 
                     </div>
 
+                    <!-- HUD / Badge Status Lokasi GPS Real-Time (Geofencing) -->
+                    <div id="gpsStatusBox" class="max-w-xl mx-auto p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span id="gpsStatusIcon" class="w-7 h-7 rounded-lg bg-slate-200 text-slate-600 flex items-center justify-center flex-shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <p id="gpsStatusTitle" class="font-bold text-slate-700">Lokasi GPS Belum Diaktifkan</p>
+                                <p id="gpsStatusDesc" class="text-[11px] text-slate-500">Klik layar kamera untuk mengaktifkan kamera &amp; deteksi lokasi GPS kantor.</p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            id="btnRetryGps"
+                            onclick="detectGpsLocation()"
+                            class="hidden px-3 py-1.5 bg-white hover:bg-slate-100 text-[#015987] border border-slate-200 rounded-lg text-[11px] font-bold transition flex-shrink-0">
+                            Coba Deteksi Ulang
+                        </button>
+                    </div>
+
                     <!-- Input Catatan Tambahan (Opsional) -->
                     <div class="space-y-1.5 pt-1">
                         <label for="presensiNotes" class="block text-xs font-bold text-slate-700">
@@ -424,6 +447,9 @@
                         @csrf
                         <input type="file" name="photo" id="hiddenPhotoInput">
                         <input type="hidden" name="notes" id="hiddenNotesInput">
+                        <input type="hidden" name="latitude" id="hiddenLatitudeInput">
+                        <input type="hidden" name="longitude" id="hiddenLongitudeInput">
+                        <input type="hidden" name="accuracy" id="hiddenAccuracyInput">
                     </form>
 
                 @endif
@@ -659,6 +685,150 @@
 <script>
     let mediaStream = null;
     let capturedBlob = null;
+    let detectedLat = null;
+    let detectedLng = null;
+    let detectedAccuracy = null;
+    let hasValidGps = false;
+
+    const GEOFENCE_CFG = @json(config('wantrace.geofencing'));
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+        const R = 6371000;
+        const toRad = deg => (deg * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(a));
+    }
+
+    function formatDistanceText(meters) {
+        if (meters >= 1000) {
+            return `${(meters / 1000).toFixed(1)} km`;
+        }
+        return `${meters} m`;
+    }
+
+    function syncShutterAndSubmitState() {
+        const btnShutter = document.getElementById('btnShutter');
+        const btnSubmit = document.getElementById('btnSubmitAttendance');
+        const cameraReady = Boolean(mediaStream);
+
+        if (btnShutter) {
+            btnShutter.disabled = !(cameraReady && hasValidGps);
+        }
+        if (btnSubmit) {
+            btnSubmit.disabled = !hasValidGps;
+        }
+    }
+
+    function setGpsUi(state, title, desc, showRetry = false) {
+        const box = document.getElementById('gpsStatusBox');
+        const icon = document.getElementById('gpsStatusIcon');
+        const titleEl = document.getElementById('gpsStatusTitle');
+        const descEl = document.getElementById('gpsStatusDesc');
+        const retryBtn = document.getElementById('btnRetryGps');
+        if (!box || !icon || !titleEl || !descEl) return;
+
+        const styles = {
+            loading: {
+                box: 'max-w-xl mx-auto p-3.5 rounded-xl border border-sky-200 bg-sky-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs',
+                icon: 'w-7 h-7 rounded-lg bg-sky-100 text-[#015987] flex items-center justify-center flex-shrink-0 animate-pulse',
+                title: 'font-bold text-[#015987]',
+                desc: 'text-[11px] text-sky-700',
+            },
+            valid: {
+                box: 'max-w-xl mx-auto p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs',
+                icon: 'w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center flex-shrink-0',
+                title: 'font-bold text-emerald-800',
+                desc: 'text-[11px] text-emerald-700',
+            },
+            outside: {
+                box: 'max-w-xl mx-auto p-3.5 rounded-xl border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs',
+                icon: 'w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center flex-shrink-0',
+                title: 'font-bold text-amber-800',
+                desc: 'text-[11px] text-amber-700',
+            },
+            error: {
+                box: 'max-w-xl mx-auto p-3.5 rounded-xl border border-rose-200 bg-rose-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs',
+                icon: 'w-7 h-7 rounded-lg bg-rose-500 text-white flex items-center justify-center flex-shrink-0',
+                title: 'font-bold text-rose-800',
+                desc: 'text-[11px] text-rose-700',
+            },
+        };
+
+        const s = styles[state] || styles.loading;
+        box.className = s.box;
+        icon.className = s.icon;
+        titleEl.className = s.title;
+        descEl.className = s.desc;
+        titleEl.innerText = title;
+        descEl.innerText = desc;
+
+        if (retryBtn) {
+            retryBtn.classList.toggle('hidden', !showRetry);
+        }
+    }
+
+    function detectGpsLocation() {
+        if (!navigator.geolocation) {
+            hasValidGps = false;
+            setGpsUi('error', 'Browser Tidak Mendukung GPS', 'Perangkat atau browser Anda tidak mendukung Geolocation API.', true);
+            syncShutterAndSubmitState();
+            return;
+        }
+
+        hasValidGps = false;
+        setGpsUi('loading', 'Sedang mendeteksi lokasi GPS...', 'Mohon tunggu, sistem sedang mencatat koordinat lokasi Anda.', false);
+        syncShutterAndSubmitState();
+
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                detectedLat = pos.coords.latitude;
+                detectedLng = pos.coords.longitude;
+                detectedAccuracy = pos.coords.accuracy ?? null;
+                hasValidGps = true;
+
+                const dist = Math.round(haversineMeters(
+                    detectedLat,
+                    detectedLng,
+                    Number(GEOFENCE_CFG.office_latitude),
+                    Number(GEOFENCE_CFG.office_longitude)
+                ));
+                const maxRadius = Number(GEOFENCE_CFG.office_radius_meters || 100);
+                const distLabel = formatDistanceText(dist);
+
+                if (dist <= maxRadius) {
+                    setGpsUi(
+                        'valid',
+                        `Di Area Kantor (${distLabel} dari kantor)`,
+                        `Lokasi Anda berada di dalam area kantor PT WAN (radius ${maxRadius} m).`,
+                        false
+                    );
+                } else {
+                    setGpsUi(
+                        'outside',
+                        `Lokasi Anda: Di Luar Area Kantor (${distLabel} dari kantor)`,
+                        'Anda tetap dapat melakukan presensi (cantumkan keterangan jika WFH/dinas luar).',
+                        true
+                    );
+                }
+                syncShutterAndSubmitState();
+            },
+            (err) => {
+                hasValidGps = false;
+                detectedLat = null;
+                detectedLng = null;
+                let msg = 'Izin lokasi ditolak atau GPS perangkat sedang mati.';
+                if (err.code === err.TIMEOUT) {
+                    msg = 'Waktu deteksi GPS habis. Pastikan sinyal lokasi aktif dan coba lagi.';
+                }
+                setGpsUi('error', 'Gagal Mendeteksi Lokasi GPS', msg, true);
+                syncShutterAndSubmitState();
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+    }
 
     // Jam Real-time Server WIB
     function updateLiveClock() {
@@ -701,6 +871,9 @@
 
         if (!video) return;
 
+        // Mulai deteksi GPS real-time bersamaan dengan aktivasi kamera
+        detectGpsLocation();
+
         try {
             if (mediaStream) {
                 mediaStream.getTracks().forEach(track => track.stop());
@@ -719,9 +892,9 @@
             video.classList.remove('hidden');
             if (standby) standby.classList.add('hidden');
             if (fallback) fallback.classList.add('hidden');
-            if (btnShutter) btnShutter.disabled = false;
             if (hudText) hudText.innerText = 'Live Camera';
             if (hudDot) hudDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+            syncShutterAndSubmitState();
         } catch (err) {
             console.error('Kamera gagal diakses:', err);
             if (video) video.classList.add('hidden');
@@ -815,6 +988,11 @@
             return;
         }
 
+        if (detectedLat === null || detectedLng === null || !hasValidGps) {
+            alert('Lokasi GPS belum terdeteksi. Pastikan izin lokasi browser diaktifkan.');
+            return;
+        }
+
         const btnSubmit = document.getElementById('btnSubmitAttendance');
         btnSubmit.disabled = true;
         btnSubmit.innerHTML = `
@@ -827,6 +1005,9 @@
 
         const hiddenFileInput = document.getElementById('hiddenPhotoInput');
         const hiddenNotesInput = document.getElementById('hiddenNotesInput');
+        const hiddenLatInput = document.getElementById('hiddenLatitudeInput');
+        const hiddenLngInput = document.getElementById('hiddenLongitudeInput');
+        const hiddenAccInput = document.getElementById('hiddenAccuracyInput');
         const userNotes = document.getElementById('presensiNotes');
         const form = document.getElementById('attendanceForm');
 
@@ -838,6 +1019,9 @@
         if (userNotes) {
             hiddenNotesInput.value = userNotes.value;
         }
+        if (hiddenLatInput) hiddenLatInput.value = detectedLat;
+        if (hiddenLngInput) hiddenLngInput.value = detectedLng;
+        if (hiddenAccInput && detectedAccuracy !== null) hiddenAccInput.value = detectedAccuracy;
 
         form.submit();
     }

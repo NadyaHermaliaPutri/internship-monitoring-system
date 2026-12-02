@@ -48,6 +48,8 @@ class NotificationTest extends TestCase
         // 1. Initial check-in
         $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie1.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertRedirect('/intern/presensi');
 
         $this->assertEquals(1, $activeAdmin1->unreadNotifications()->count());
@@ -71,6 +73,8 @@ class NotificationTest extends TestCase
 
         $this->actingAs($intern)->post('/intern/presensi', [
             'photo' => UploadedFile::fake()->image('selfie2.jpg'),
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
         ])->assertRedirect('/intern/presensi');
 
         $this->assertEquals(2, $activeAdmin1->unreadNotifications()->count());
