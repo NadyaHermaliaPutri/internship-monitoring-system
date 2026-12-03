@@ -9,10 +9,12 @@ use App\Models\Task;
 use App\Models\TaskReview;
 use App\Models\TaskSubmission;
 use App\Models\User;
+use App\Notifications\TaskAssignedPushNotification;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -78,7 +80,7 @@ class TaskService
             ]);
         }
 
-        return DB::transaction(function () use ($pic, $data, $description, $assignedAt, $deadlineAt, $attachmentFile) {
+        $task = DB::transaction(function () use ($pic, $data, $description, $assignedAt, $deadlineAt, $attachmentFile) {
             $task = Task::create([
                 'pic_user_id' => $pic->id,
                 'intern_user_id' => (int) $data['intern_user_id'],
@@ -125,6 +127,42 @@ class TaskService
 
             return $task;
         });
+
+        // Kirim Web Push di luar DB transaction agar kegagalan jaringan/push tidak membatalkan penyimpanan tugas
+        $this->sendTaskAssignedPushNotification($task);
+
+        return $task;
+    }
+
+    /**
+     * Mengirim Web Push Notification secara aman (best-effort) saat tugas baru dibuat.
+     */
+    protected function sendTaskAssignedPushNotification(Task $task): void
+    {
+        try {
+            if (empty(config('webpush.vapid.public_key'))) {
+                return;
+            }
+
+            $task->loadMissing(['pic:id,name', 'intern']);
+            $intern = $task->intern;
+
+            if (! $intern || ! $intern->is_active || ! $intern->isIntern()) {
+                return;
+            }
+
+            if (! $intern->pushSubscriptions()->exists()) {
+                return;
+            }
+
+            $intern->notify(new TaskAssignedPushNotification($task));
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim Web Push notifikasi tugas baru.', [
+                'task_id' => $task->id,
+                'intern_user_id' => $task->intern_user_id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

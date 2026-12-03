@@ -402,12 +402,17 @@ class DashboardTest extends TestCase
         $response->assertSee('Selengkapnya');
         $response->assertSee(route('admin.ews.index'));
 
-        // Hanya maksimal 5 sinyal teratas yang dirender di widget EWS
+        // Hanya maksimal 5 sinyal teratas yang dirender di widget EWS (#ews-section)
+        $html = $response->getContent();
+        $ewsPos = strpos($html, 'id="ews-section"');
+        $this->assertNotFalse($ewsPos, 'Widget #ews-section harus ada di halaman.');
+        $ewsSectionHtml = substr($html, $ewsPos, 6000);
+
         for ($i = 1; $i <= 5; $i++) {
-            $response->assertSee(sprintf('Tugas Overdue EWS %02d', $i));
+            $this->assertStringContainsString(sprintf('Tugas Overdue EWS %02d', $i), $ewsSectionHtml);
         }
 
-        $response->assertDontSee('Tugas Overdue EWS 06');
-        $response->assertDontSee('Tugas Overdue EWS 07');
+        $this->assertStringNotContainsString('Tugas Overdue EWS 06', $ewsSectionHtml);
+        $this->assertStringNotContainsString('Tugas Overdue EWS 07', $ewsSectionHtml);
     }
 }

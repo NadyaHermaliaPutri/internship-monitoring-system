@@ -29,7 +29,8 @@ class PwaAssetsTest extends TestCase
 
         // Verifikasi setiap ikon yang dideklarasikan di manifest ada di disk
         foreach ($json['icons'] as $icon) {
-            $iconPath = public_path(ltrim($icon['src'], '/'));
+            $iconUrlPath = parse_url($icon['src'], PHP_URL_PATH) ?: $icon['src'];
+            $iconPath = public_path(ltrim($iconUrlPath, '/'));
             $this->assertFileExists($iconPath, "File ikon {$icon['src']} harus ada di direktori public/");
         }
     }
@@ -50,6 +51,8 @@ class PwaAssetsTest extends TestCase
         $this->assertStringContainsString("request.method !== 'GET'", $swContent);
         $this->assertStringContainsString("startsWith('/media/')", $swContent);
         $this->assertStringContainsString('/offline.html', $swContent);
+        $this->assertStringContainsString("addEventListener('push'", $swContent);
+        $this->assertStringContainsString("addEventListener('notificationclick'", $swContent);
 
         // Akses via HTTP response
         $swResponse = $this->get('/sw.js');
@@ -99,7 +102,8 @@ class PwaAssetsTest extends TestCase
         $this->assertNotEmpty($urls);
 
         foreach ($urls as $url) {
-            $filePath = public_path(ltrim($url, '/'));
+            $urlPath = parse_url($url, PHP_URL_PATH) ?: $url;
+            $filePath = public_path(ltrim($urlPath, '/'));
             $this->assertFileExists($filePath, "Aset precache {$url} tidak ditemukan di disk public!");
         }
     }

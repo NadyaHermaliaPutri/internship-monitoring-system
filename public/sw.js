@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wantrace-static-v4';
+const CACHE_NAME = 'wantrace-static-v5';
 
 // Hanya aset statis aman yang di-cache (tidak pernah cache HTML dinamis, data privat, atau API)
 const PRECACHE_URLS = [
@@ -78,4 +78,55 @@ self.addEventListener('fetch', (event) => {
             })
         );
     }
+});
+
+self.addEventListener('push', (event) => {
+    let payload = {};
+    if (event.data) {
+        try {
+            payload = event.data.json();
+        } catch (e) {
+            payload = { body: event.data.text() };
+        }
+    }
+
+    const title = payload.title || 'Notifikasi WANTRACE';
+    const options = {
+        body: payload.body || '',
+        icon: payload.icon || '/icons/icon-192x192.png',
+        badge: payload.badge || '/icons/icon-192x192.png',
+        tag: payload.tag || 'wantrace-notification',
+        data: payload.data || { url: '/intern/tasks' },
+    };
+
+    event.waitUntil(
+        self.registration.showNotification(title, options)
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const targetUrl = event.notification.data?.url || '/intern/tasks';
+
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+            for (const client of windowClients) {
+                if (client.url === targetUrl && 'focus' in client) {
+                    return client.focus();
+                }
+            }
+            for (const client of windowClients) {
+                if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+                    client.focus();
+                    if ('navigate' in client) {
+                        return client.navigate(targetUrl);
+                    }
+                    return;
+                }
+            }
+            if (clients.openWindow) {
+                return clients.openWindow(targetUrl);
+            }
+        })
+    );
 });

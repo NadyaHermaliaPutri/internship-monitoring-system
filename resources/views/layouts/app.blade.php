@@ -724,6 +724,21 @@
                     <span>Pasang Aplikasi</span>
                 </button>
 
+                @if(auth()->user()?->isIntern() && filled(config('webpush.vapid.public_key')))
+                    <!-- Tombol Aktivasi Web Push Notification (khusus Intern) -->
+                    <button
+                        type="button"
+                        id="push-enable-btn"
+                        class="hidden items-center gap-1.5 text-xs font-semibold text-[#015987] bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-2.5 rounded-xl shadow-xs transition cursor-pointer"
+                        title="Aktifkan notifikasi tugas langsung di perangkat ini"
+                    >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        <span>Aktifkan Notifikasi</span>
+                    </button>
+                @endif
+
                 @if(View::hasSection('custom-header-right'))
                     @yield('custom-header-right')
                 @else
@@ -926,6 +941,95 @@
                     });
                 });
             }
+
+            // 3b. Aktivasi & Sinkronisasi Web Push Notification (khusus Intern)
+            @if(auth()->user()?->isIntern() && filled(config('webpush.vapid.public_key')))
+            (function initWebPush() {
+                const vapidPublicKey = @json(config('webpush.vapid.public_key'));
+                const pushStoreUrl = @json(route('push-subscriptions.store'));
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const enableBtn = document.getElementById('push-enable-btn');
+
+                if (!vapidPublicKey || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+                    return;
+                }
+
+                function urlBase64ToUint8Array(base64String) {
+                    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+                    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+                    const rawData = window.atob(base64);
+                    const outputArray = new Uint8Array(rawData.length);
+                    for (let i = 0; i < rawData.length; ++i) {
+                        outputArray[i] = rawData.charCodeAt(i);
+                    }
+                    return outputArray;
+                }
+
+                async function sendSubscriptionToServer(subscription) {
+                    const subJson = subscription.toJSON();
+                    if (!subJson || !subJson.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
+                        return;
+                    }
+
+                    const encoding = (PushManager.supportedContentEncodings && PushManager.supportedContentEncodings[0]) || 'aes128gcm';
+
+                    await fetch(pushStoreUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            endpoint: subJson.endpoint,
+                            keys: {
+                                p256dh: subJson.keys.p256dh,
+                                auth: subJson.keys.auth
+                            },
+                            content_encoding: encoding
+                        })
+                    });
+                }
+
+                async function ensurePushSubscription() {
+                    try {
+                        const registration = await navigator.serviceWorker.ready;
+                        let subscription = await registration.pushManager.getSubscription();
+                        if (!subscription) {
+                            subscription = await registration.pushManager.subscribe({
+                                userVisibleOnly: true,
+                                applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+                            });
+                        }
+                        await sendSubscriptionToServer(subscription);
+                    } catch (err) {
+                        console.warn('Sinkronisasi Web Push gagal:', err);
+                    }
+                }
+
+                if (Notification.permission === 'granted') {
+                    ensurePushSubscription();
+                } else if (Notification.permission !== 'denied' && enableBtn) {
+                    enableBtn.classList.remove('hidden');
+                    enableBtn.classList.add('inline-flex');
+
+                    enableBtn.addEventListener('click', async () => {
+                        try {
+                            const permission = await Notification.requestPermission();
+                            if (permission === 'granted') {
+                                await ensurePushSubscription();
+                                enableBtn.classList.add('hidden');
+                                enableBtn.classList.remove('inline-flex');
+                            }
+                        } catch (err) {
+                            console.warn('Aktivasi notifikasi gagal:', err);
+                        }
+                    });
+                }
+            })();
+            @endif
 
             // 4. Prompt Instalasi PWA (beforeinstallprompt)
             let deferredPrompt = null;
