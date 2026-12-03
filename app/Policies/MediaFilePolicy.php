@@ -62,17 +62,23 @@ class MediaFilePolicy
                 }
             } elseif ($mediaFile->category === 'task_attachment') {
                 return Task::query()
-                    ->where('attachment_media_id', $mediaFile->id)
                     ->where('pic_user_id', $user->id)
+                    ->where(function ($q) use ($mediaFile) {
+                        $q->where('attachment_media_id', $mediaFile->id)
+                            ->orWhereHas('attachments', fn ($sub) => $sub->where('media_files.id', $mediaFile->id));
+                    })
                     ->exists();
             }
         }
 
-        // 4. Hak akses peserta penerima tugas untuk mengunduh/melihat lampiran tugas dari PIC
+        // 4. Hak akses peserta penerima tugas untuk mengunduh/melihat lampiran tugas (kolom legacy maupun pivot task_attachments)
         if ($user->isIntern() && $mediaFile->category === 'task_attachment') {
             return Task::query()
-                ->where('attachment_media_id', $mediaFile->id)
                 ->where('intern_user_id', $user->id)
+                ->where(function ($q) use ($mediaFile) {
+                    $q->where('attachment_media_id', $mediaFile->id)
+                        ->orWhereHas('attachments', fn ($sub) => $sub->where('media_files.id', $mediaFile->id));
+                })
                 ->exists();
         }
 

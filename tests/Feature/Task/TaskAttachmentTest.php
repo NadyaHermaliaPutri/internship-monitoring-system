@@ -224,4 +224,148 @@ class TaskAttachmentTest extends TestCase
             'attachment_file' => UploadedFile::fake()->create('Template-v3.pdf', 150, 'application/pdf'),
         ])->assertForbidden();
     }
+
+    public function test_pic_can_upload_multiple_attachments_and_distribute_to_multiple_interns_without_duplicating_files(): void
+    {
+        Storage::fake('local_private');
+
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $intern1 = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+        $intern2 = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+        $unselectedIntern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        $files = [
+            UploadedFile::fake()->create('brief-utama.pdf', 300, 'application/pdf'),
+            UploadedFile::fake()->image('mockup-desain.png', 640, 480),
+            UploadedFile::fake()->create('template-laporan.docx', 200, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        ];
+
+        $this->actingAs($pic)->post(route('pic.tasks.store'), [
+            'intern_user_ids' => [$intern1->id, $intern2->id],
+            'title' => 'Proyek Multi Lampiran Batch',
+            'deadline_at' => '2026-11-29T17:00',
+            'attachments' => $files,
+        ])->assertRedirect(route('pic.tasks.index'));
+
+        // 2 baris tasks, namun HANYA 3 baris media_files & 3 file fisik di disk local_private (bukan 6)
+        $this->assertDatabaseCount('tasks', 2);
+        $this->assertDatabaseCount('media_files', 3);
+        $this->assertCount(3, Storage::disk('local_private')->allFiles());
+
+        $task1 = Task::where('intern_user_id', $intern1->id)->firstOrFail();
+        $task2 = Task::where('intern_user_id', $intern2->id)->firstOrFail();
+
+        $this->assertCount(3, $task1->allAttachments());
+        $this->assertCount(3, $task2->allAttachments());
+
+        // Halaman detail menampilkan seluruh 3 file lampiran
+        $this->actingAs($intern1)->get(route('intern.tasks.show', $task1))
+            ->assertOk()
+            ->assertSee('brief-utama.pdf')
+            ->assertSee('mockup-desain.png')
+            ->assertSee('template-laporan.docx');
+
+        // Kedua peserta penerima dapat mengunduh ketiga file (200 OK); peserta ke-3 ditolak (403)
+        $allMedia = MediaFile::orderBy('id')->get();
+        foreach ($allMedia as $media) {
+            $url = route('media.private.show', ['mediaFile' => $media->id, 'download' => 1]);
+            $this->actingAs($intern1)->get($url)->assertOk();
+            $this->actingAs($intern2)->get($url)->assertOk();
+            $this->actingAs($unselectedIntern)->get($url)->assertForbidden();
+        }
+
+        // PIC mengedit tugas Peserta 1: melepas brief-utama.pdf & menambah revisi-tambahan.pdf
+        $briefMedia = MediaFile::where('original_name', 'brief-utama.pdf')->firstOrFail();
+        $this->actingAs($pic)->put(route('pic.tasks.update', $task1), [
+            'title' => 'Proyek Multi Lampiran Batch (Update)',
+            'deadline_at' => '2026-11-30T17:00',
+            'remove_attachment_ids' => [$briefMedia->id],
+            'attachments' => [
+                UploadedFile::fake()->create('revisi-tambahan.pdf', 180, 'application/pdf'),
+            ],
+        ])->assertRedirect(route('pic.tasks.show', $task1));
+
+        // Peserta 1 kini punya 3 file baru & tidak bisa lagi mengunduh brief-utama.pdf (403)
+        $task1Names = $task1->fresh()->allAttachments()->pluck('original_name')->all();
+        $this->assertEqualsCanonicalizing(['mockup-desain.png', 'template-laporan.docx', 'revisi-tambahan.pdf'], $task1Names);
+        $this->actingAs($intern1)->get(route('media.private.show', $briefMedia))->assertForbidden();
+
+        // Peserta 2 TIDAK terdampak: masih memiliki 3 file asli & masih bisa mengunduh brief-utama.pdf (200 OK)
+        $this->assertCount(3, $task2->fresh()->allAttachments());
+        $this->actingAs($intern2)->get(route('media.private.show', $briefMedia))->assertOk();
+        Storage::disk('local_private')->assertExists($briefMedia->file_path);
+
+        // Logbook otomatis tidak terduplikasi
+        $this->assertSame(1, Logbook::where('task_id', $task1->id)->count());
+    }
+
+    public function test_multi_attachment_validation_rejects_more_than_5_files_oversized_file_or_invalid_mime(): void
+    {
+        Storage::fake('local_private');
+
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        // 1. Lebih dari 5 file (6 file) -> ditolak 422
+        $sixFiles = [];
+        for ($i = 1; $i <= 6; $i++) {
+            $sixFiles[] = UploadedFile::fake()->create("file-{$i}.pdf", 100, 'application/pdf');
+        }
+
+        $this->actingAs($pic)->postJson(route('pic.tasks.store'), [
+            'intern_user_ids' => [$intern->id],
+            'title' => 'Tugas 6 Lampiran',
+            'deadline_at' => '2026-11-29T17:00',
+            'attachments' => $sixFiles,
+        ])->assertStatus(422)->assertJsonValidationErrors('attachments');
+
+        // 2. Salah satu file melebihi 2 MB (2560 KB) -> ditolak 422
+        $this->actingAs($pic)->postJson(route('pic.tasks.store'), [
+            'intern_user_ids' => [$intern->id],
+            'title' => 'Tugas Ada File Oversized',
+            'deadline_at' => '2026-11-29T17:00',
+            'attachments' => [
+                UploadedFile::fake()->create('ok.pdf', 100, 'application/pdf'),
+                UploadedFile::fake()->create('terlalu-besar.pdf', 2560, 'application/pdf'),
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors('attachments.1');
+
+        // 3. Salah satu file format terlarang (.php) -> ditolak 422
+        $this->actingAs($pic)->postJson(route('pic.tasks.store'), [
+            'intern_user_ids' => [$intern->id],
+            'title' => 'Tugas Ada File Terlarang',
+            'deadline_at' => '2026-11-29T17:00',
+            'attachments' => [
+                UploadedFile::fake()->create('ok.pdf', 100, 'application/pdf'),
+                UploadedFile::fake()->create('shell.php', 50, 'application/x-httpd-php'),
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors('attachments.1');
+
+        $this->assertDatabaseCount('tasks', 0);
+        $this->assertDatabaseCount('media_files', 0);
+
+        // 4. Saat edit: tugas sudah punya 3 lampiran, menambah 3 file lagi (total 6 > 5) -> ditolak 422
+        $this->actingAs($pic)->post(route('pic.tasks.store'), [
+            'intern_user_ids' => [$intern->id],
+            'title' => 'Tugas 3 Lampiran Awal',
+            'deadline_at' => '2026-11-29T17:00',
+            'attachments' => [
+                UploadedFile::fake()->create('a1.pdf', 100, 'application/pdf'),
+                UploadedFile::fake()->create('a2.pdf', 100, 'application/pdf'),
+                UploadedFile::fake()->create('a3.pdf', 100, 'application/pdf'),
+            ],
+        ])->assertRedirect();
+
+        $task = Task::where('title', 'Tugas 3 Lampiran Awal')->firstOrFail();
+
+        $this->actingAs($pic)->putJson(route('pic.tasks.update', $task), [
+            'title' => 'Tugas 3 Lampiran Awal',
+            'deadline_at' => '2026-11-30T17:00',
+            'attachments' => [
+                UploadedFile::fake()->create('b1.pdf', 100, 'application/pdf'),
+                UploadedFile::fake()->create('b2.pdf', 100, 'application/pdf'),
+                UploadedFile::fake()->create('b3.pdf', 100, 'application/pdf'),
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors('attachments');
+    }
 }

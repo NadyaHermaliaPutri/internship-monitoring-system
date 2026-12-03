@@ -53,6 +53,16 @@
                 </span>
             </div>
             <p class="text-rose-800 whitespace-pre-line leading-relaxed">{{ $latestReview->feedback }}</p>
+            @can('update', $task)
+                <div class="pt-1.5">
+                    <a
+                        href="{{ route($rolePrefix . '.tasks.edit', $task) }}"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white border border-rose-200 hover:border-rose-400 text-rose-700 font-bold text-xs transition"
+                    >
+                        Ubah / Perpanjang Deadline Revisi &rarr;
+                    </a>
+                </div>
+            @endcan
         </div>
     @endif
 
@@ -113,7 +123,7 @@
                         href="{{ route($rolePrefix . '.tasks.edit', $task) }}"
                         class="px-4 py-2 rounded-xl bg-[#015987] hover:bg-[#014467] text-xs font-bold text-white"
                     >
-                        Edit Tugas / Deadline
+                        {{ ($task->status->value === 'revision_requested' || $isOverdue) ? 'Ubah / Perpanjang Deadline' : 'Edit Tugas / Deadline' }}
                     </a>
                 @endcan
             </div>
@@ -160,46 +170,55 @@
             @endif
         </div>
 
-        {{-- Lampiran Tugas dari PIC (Opsional) --}}
-        @if ($task->attachmentMedia)
-            <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-[#015987]/10 text-[#015987] flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lampiran Tugas dari PIC</p>
-                        <p class="text-xs font-bold text-slate-800 break-all mt-0.5">
-                            {{ $task->attachmentMedia->original_name }}
-                        </p>
-                        <p class="text-[11px] text-slate-500 mt-0.5">
-                            Ukuran: {{ $task->attachmentMedia->formatted_size }}
-                        </p>
-                    </div>
-                </div>
+        {{-- Lampiran Tugas dari PIC / Admin (Mendukung Multi-File) --}}
+        @php $taskAttachments = $task->allAttachments(); @endphp
+        @if ($taskAttachments->isNotEmpty())
+            <div class="space-y-2.5">
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Lampiran Tugas dari PIC ({{ $taskAttachments->count() }})
+                </p>
+                <div class="space-y-2">
+                    @foreach ($taskAttachments as $attachment)
+                        <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded-xl bg-[#015987]/10 text-[#015987] flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                                    </svg>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-slate-800 break-all">
+                                        {{ $attachment->original_name }}
+                                    </p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">
+                                        Ukuran: {{ $attachment->formatted_size }}
+                                    </p>
+                                </div>
+                            </div>
 
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    @if ($task->attachmentMedia->isImage() || $task->attachmentMedia->isPdf())
-                        <a
-                            href="{{ route('media.private.show', $task->attachmentMedia) }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#015987] text-xs font-bold text-[#015987] transition"
-                        >
-                            Lihat
-                        </a>
-                    @endif
-                    <a
-                        href="{{ route('media.private.show', ['mediaFile' => $task->attachmentMedia->id, 'download' => 1]) }}"
-                        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#015987] hover:bg-[#014467] text-xs font-bold text-white shadow-xs transition"
-                    >
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/>
-                        </svg>
-                        <span>Unduh Lampiran</span>
-                    </a>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                @if ($attachment->isImage() || $attachment->isPdf())
+                                    <a
+                                        href="{{ route('media.private.show', $attachment) }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#015987] text-xs font-bold text-[#015987] transition"
+                                    >
+                                        Lihat
+                                    </a>
+                                @endif
+                                <a
+                                    href="{{ route('media.private.show', ['mediaFile' => $attachment->id, 'download' => 1]) }}"
+                                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#015987] hover:bg-[#014467] text-xs font-bold text-white shadow-xs transition"
+                                >
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/>
+                                    </svg>
+                                    <span>Unduh Lampiran</span>
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
         @endif
@@ -338,6 +357,47 @@
                     @enderror
                 </div>
 
+                @php
+                    $showRevisionDeadline = old('decision', 'accepted') === 'revision_requested' || $errors->has('revision_deadline_at');
+                    $nowReviewWib = \Illuminate\Support\Carbon::now(\App\Models\Task::TIMEZONE);
+                    $minReviewDeadlineWib = $nowReviewWib->format('Y-m-d\TH:i');
+                    $presetRev3h = $nowReviewWib->copy()->addHours(3)->format('Y-m-d\TH:i');
+                    $presetRev6h = $nowReviewWib->copy()->addHours(6)->format('Y-m-d\TH:i');
+                    $presetRevTomorrow = $nowReviewWib->copy()->addDay()->setTime(17, 0)->format('Y-m-d\TH:i');
+                @endphp
+                <div
+                    id="revision-deadline-wrapper"
+                    class="{{ $showRevisionDeadline ? '' : 'hidden' }} p-4 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-2"
+                >
+                    <label for="revision_deadline_at" class="block text-xs font-bold text-slate-700">
+                        Deadline Revisi Baru (WIB) <span class="text-slate-400 font-normal">(Opsional — biarkan kosong jika tidak ingin mengubah deadline saat ini)</span>
+                    </label>
+                    <input
+                        type="datetime-local"
+                        id="revision_deadline_at"
+                        name="revision_deadline_at"
+                        min="{{ $minReviewDeadlineWib }}"
+                        value="{{ old('revision_deadline_at') }}"
+                        @disabled(! $showRevisionDeadline)
+                        class="w-full px-3.5 py-2.5 text-xs rounded-xl border @error('revision_deadline_at') border-rose-400 bg-rose-50/40 @else border-slate-200 bg-white @enderror text-slate-800"
+                    >
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] text-slate-500">Perpanjang cepat:</span>
+                        <button type="button" onclick="document.getElementById('revision_deadline_at').value='{{ $presetRev3h }}'" class="px-2.5 py-1 rounded-lg border border-amber-200 bg-white text-amber-700 hover:bg-amber-100 text-[11px] font-semibold transition cursor-pointer">
+                            +3 Jam (Urgent)
+                        </button>
+                        <button type="button" onclick="document.getElementById('revision_deadline_at').value='{{ $presetRev6h }}'" class="px-2.5 py-1 rounded-lg border border-sky-200 bg-white text-[#015987] hover:bg-sky-50 text-[11px] font-semibold transition cursor-pointer">
+                            +6 Jam
+                        </button>
+                        <button type="button" onclick="document.getElementById('revision_deadline_at').value='{{ $presetRevTomorrow }}'" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-[11px] font-semibold transition cursor-pointer">
+                            Besok 17:00
+                        </button>
+                    </div>
+                    @error('revision_deadline_at')
+                        <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 <div>
                     <label for="feedback" class="block text-xs font-bold text-slate-700 mb-1.5">
                         Catatan / Feedback PIC <span class="text-slate-400 font-normal">(Wajib diisi jika Minta Revisi, minimal 5 karakter)</span>
@@ -357,12 +417,31 @@
                 <div class="pt-2 flex items-center justify-end">
                     <button
                         type="submit"
-                        class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#015987] hover:bg-[#014467] text-white font-bold text-xs shadow-xs transition"
+                        class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#015987] hover:bg-[#014467] text-white font-bold text-xs shadow-xs transition cursor-pointer"
                     >
                         Simpan Keputusan Review
                     </button>
                 </div>
             </form>
+
+            <script>
+                (function () {
+                    const wrapper = document.getElementById('revision-deadline-wrapper');
+                    const input = document.getElementById('revision_deadline_at');
+                    const radios = document.querySelectorAll('input[name="decision"]');
+                    if (!wrapper || !input || !radios.length) return;
+
+                    const syncVisibility = () => {
+                        const selected = document.querySelector('input[name="decision"]:checked')?.value;
+                        const isRevision = selected === 'revision_requested';
+                        wrapper.classList.toggle('hidden', !isRevision);
+                        input.disabled = !isRevision;
+                    };
+
+                    radios.forEach((radio) => radio.addEventListener('change', syncVisibility));
+                    syncVisibility();
+                })();
+            </script>
         </div>
     @endif
 

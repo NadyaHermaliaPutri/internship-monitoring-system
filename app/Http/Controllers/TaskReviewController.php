@@ -23,15 +23,22 @@ class TaskReviewController extends Controller
         /** @var User $pic */
         $pic = $request->user();
 
+        $validated = $request->validated();
+
         $review = $this->taskService->reviewTask(
             task: $task,
             pic: $pic,
-            data: $request->validated()
+            data: $validated
         );
 
-        $message = $review->decision === TaskReviewDecision::Accepted
-            ? 'Tugas berhasil diterima (Accepted) dan dinyatakan selesai.'
-            : 'Permintaan revisi beserta catatan feedback berhasil dikirim kepada peserta.';
+        if ($review->decision === TaskReviewDecision::Accepted) {
+            $message = 'Tugas berhasil diterima (Accepted) dan dinyatakan selesai.';
+        } elseif (! empty($validated['revision_deadline_at'])) {
+            $newDeadline = $task->fresh()->deadline_at?->timezone(Task::TIMEZONE)->translatedFormat('d M Y, H:i');
+            $message = "Permintaan revisi beserta catatan feedback berhasil dikirim dan deadline revisi diperpanjang hingga {$newDeadline} WIB.";
+        } else {
+            $message = 'Permintaan revisi beserta catatan feedback berhasil dikirim kepada peserta.';
+        }
 
         return redirect()
             ->route($pic->role.'.tasks.show', $task)

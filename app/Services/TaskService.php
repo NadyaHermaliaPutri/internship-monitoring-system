@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -45,69 +46,95 @@ class TaskService
     }
 
     /**
-     * Mengambil daftar seluruh peserta magang aktif (role=intern, is_active=true) untuk pemilihan tugas Multi-PIC.
+     * Mengambil daftar seluruh peserta magang aktif (role=intern, is_active=true) beserta institusinya
+     * untuk pemilihan multi-peserta pada form penugasan.
      *
      * @return Collection<int, User>
      */
     public function getActiveAssignedInternsForPic(int $picUserId): Collection
     {
-        return User::query()
+        $interns = User::query()
             ->where('role', 'intern')
             ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
+
+        if ($interns->isNotEmpty() && Schema::hasTable('intern_profiles')) {
+            $institutions = DB::table('intern_profiles')
+                ->whereIn('user_id', $interns->pluck('id'))
+                ->pluck('institution', 'user_id');
+
+            $interns->each(function (User $intern) use ($institutions): void {
+                $intern->setAttribute('institution', $institutions->get($intern->id));
+            });
+        }
+
+        return $interns;
     }
 
     /**
-     * Membuat tugas baru dengan status 'assigned' sekaligus menyimpan file lampiran (opsional)
-     * dan mencatat 1 record otomatis di tabel logbooks dalam 1 DB Transaction yang sama.
+     * Mendistribusikan 1 tugas kepada satu atau beberapa peserta magang aktif sekaligus
+     * secara atomik dalam 1 DB Transaction:
+     * - Setiap file lampiran (maks. 5) hanya diunggah & disimpan 1 kali di media_files / local_private.
+     * - Membuat 1 baris tasks (status assigned) + 1 entri otomatis logbooks per peserta,
+     *   lalu mengaitkan file lampiran melalui tabel pivot task_attachments.
      *
-     * @param  array{intern_user_id: int, title: string, description?: ?string, deadline_at: string}  $data
+     * @param  array{intern_user_ids?: array<int, int|string>, intern_user_id?: int|string, title: string, description?: ?string, deadline_at: string}  $data
+     * @param  array<int, UploadedFile>|UploadedFile|null  $attachmentFiles
+     * @return Collection<int, Task>
      */
-    public function createTask(User $pic, array $data, ?UploadedFile $attachmentFile = null): Task
+    public function createTasksForInterns(User $pic, array $data, array|UploadedFile|null $attachmentFiles = []): Collection
     {
+        $rawIds = $data['intern_user_ids'] ?? (isset($data['intern_user_id']) ? [$data['intern_user_id']] : []);
+        $internIds = array_values(array_unique(array_map('intval', is_array($rawIds) ? $rawIds : [])));
+
+        if ($internIds === []) {
+            throw ValidationException::withMessages([
+                'intern_user_ids' => 'Minimal pilih 1 peserta magang penerima tugas.',
+            ]);
+        }
+
+        $validCount = User::query()
+            ->whereIn('id', $internIds)
+            ->where('role', 'intern')
+            ->where('is_active', true)
+            ->count();
+
+        if ($validCount !== count($internIds)) {
+            throw ValidationException::withMessages([
+                'intern_user_ids' => 'Terdapat peserta yang tidak valid atau sudah tidak aktif.',
+            ]);
+        }
+
+        $files = $attachmentFiles instanceof UploadedFile
+            ? [$attachmentFiles]
+            : array_values(array_filter((array) $attachmentFiles, static fn (mixed $f): bool => $f instanceof UploadedFile));
+
         $assignedAt = $this->now();
         $deadlineAt = Carbon::parse($data['deadline_at'], Task::TIMEZONE);
         $description = isset($data['description']) && trim((string) $data['description']) !== ''
             ? trim((string) $data['description'])
             : null;
 
-        if (! $this->isInternAssignableByPic($pic->id, (int) $data['intern_user_id'], $assignedAt->toDateString())) {
-            throw ValidationException::withMessages([
-                'intern_user_id' => 'Peserta tidak valid, tidak aktif, atau tidak berada dalam penugasan aktif Anda.',
-            ]);
-        }
+        return DB::transaction(function () use ($pic, $internIds, $data, $description, $assignedAt, $deadlineAt, $files) {
+            $sharedMediaIds = [];
 
-        return DB::transaction(function () use ($pic, $data, $description, $assignedAt, $deadlineAt, $attachmentFile) {
-            $task = Task::create([
-                'pic_user_id' => $pic->id,
-                'intern_user_id' => (int) $data['intern_user_id'],
-                'title' => $data['title'],
-                'description' => $description,
-                'assigned_at' => $assignedAt,
-                'deadline_at' => $deadlineAt,
-                'status' => TaskStatus::Assigned,
-            ]);
-
-            if ($attachmentFile !== null) {
+            foreach ($files as $attachmentFile) {
                 $mediaFile = $this->mediaStorageService->storeUploadedFile(
                     file: $attachmentFile,
                     owner: $pic,
                     category: 'task_attachment'
                 );
-
-                // Diisi secara eksplisit via service (attachment_media_id sengaja tidak berada di $fillable)
-                $task->attachment_media_id = $mediaFile->id;
-                $task->save();
+                $sharedMediaIds[] = $mediaFile->id;
             }
 
             $creatorLabel = $pic->isAdmin() ? 'Admin' : 'PIC';
-            $logbookTitle = Str::limit('Penugasan '.$creatorLabel.': '.$task->title, 150, '');
+            $logbookTitle = Str::limit('Penugasan '.$creatorLabel.': '.$data['title'], 150, '');
             $logbookDescription = sprintf(
                 '%s (%s) memberikan tugas baru: "%s" dengan batas waktu pengumpulan %s WIB.',
                 $creatorLabel,
                 $pic->name,
-                $task->title,
+                $data['title'],
                 $deadlineAt->translatedFormat('d M Y H:i')
             );
 
@@ -115,27 +142,74 @@ class TaskService
                 $logbookDescription .= "\n\nDeskripsi Tugas:\n".$description;
             }
 
-            $this->logbookService->recordTaskAssignmentEntry(
-                internUserId: $task->intern_user_id,
-                taskId: $task->id,
-                taskTitle: $logbookTitle,
-                activityDescription: $logbookDescription,
-                logDate: $assignedAt->toDateString()
-            );
+            $createdTasks = new Collection;
 
-            return $task;
+            foreach ($internIds as $internId) {
+                $task = Task::create([
+                    'pic_user_id' => $pic->id,
+                    'intern_user_id' => $internId,
+                    'title' => $data['title'],
+                    'description' => $description,
+                    'assigned_at' => $assignedAt,
+                    'deadline_at' => $deadlineAt,
+                    'status' => TaskStatus::Assigned,
+                ]);
+
+                if ($sharedMediaIds !== []) {
+                    // Diisi secara eksplisit via service (attachment_media_id sengaja tidak berada di $fillable)
+                    $task->attachment_media_id = $sharedMediaIds[0];
+                    $task->save();
+                    $task->attachments()->syncWithoutDetaching($sharedMediaIds);
+                }
+
+                $this->logbookService->recordTaskAssignmentEntry(
+                    internUserId: $task->intern_user_id,
+                    taskId: $task->id,
+                    taskTitle: $logbookTitle,
+                    activityDescription: $logbookDescription,
+                    logDate: $assignedAt->toDateString()
+                );
+
+                $createdTasks->push($task);
+            }
+
+            return $createdTasks;
         });
     }
 
     /**
-     * Memperbarui detail tugas (judul, deskripsi, deadline_at, atau file lampiran baru) oleh PIC.
+     * Wrapper kompatibilitas untuk membuat 1 tugas tunggal bagi 1 peserta.
+     *
+     * @param  array{intern_user_id: int, title: string, description?: ?string, deadline_at: string}  $data
+     * @param  array<int, UploadedFile>|UploadedFile|null  $attachmentFiles
+     */
+    public function createTask(User $pic, array $data, array|UploadedFile|null $attachmentFiles = null): Task
+    {
+        return $this->createTasksForInterns($pic, $data, $attachmentFiles)->firstOrFail();
+    }
+
+    /**
+     * Memperbarui detail tugas (judul, deskripsi, deadline_at, menambah/melepas multi-lampiran) oleh PIC/Admin pembuat.
+     * Melepas lampiran hanya melakukan detach dari pivot (tidak menghapus record media_files/file fisik).
      * Tidak membuat baris logbook otomatis baru (anti-duplikasi).
      *
-     * @param  array{title: string, description?: ?string, deadline_at: string}  $data
+     * @param  array{title: string, description?: ?string, deadline_at: string, remove_attachment_ids?: array<int, int|string>}  $data
+     * @param  array<int, UploadedFile>|UploadedFile|null  $attachmentFiles
      */
-    public function updateTask(Task $task, array $data, ?UploadedFile $attachmentFile = null, ?User $actor = null): Task
-    {
-        return DB::transaction(function () use ($task, $data, $attachmentFile, $actor) {
+    public function updateTask(
+        Task $task,
+        array $data,
+        array|UploadedFile|null $attachmentFiles = [],
+        ?User $actor = null,
+        bool $replacePrimaryLegacy = false
+    ): Task {
+        $files = $attachmentFiles instanceof UploadedFile
+            ? [$attachmentFiles]
+            : array_values(array_filter((array) $attachmentFiles, static fn (mixed $f): bool => $f instanceof UploadedFile));
+
+        $removeIds = array_values(array_unique(array_map('intval', (array) ($data['remove_attachment_ids'] ?? []))));
+
+        return DB::transaction(function () use ($task, $data, $files, $removeIds, $actor, $replacePrimaryLegacy) {
             /** @var Task $locked */
             $locked = Task::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
 
@@ -156,16 +230,45 @@ class TaskService
                 'deadline_at' => $deadlineAt,
             ]);
 
-            if ($attachmentFile !== null) {
-                $owner = $actor ?? $locked->pic()->firstOrFail();
-                $mediaFile = $this->mediaStorageService->storeUploadedFile(
-                    file: $attachmentFile,
-                    owner: $owner,
-                    category: 'task_attachment'
-                );
+            // Pastikan lampiran legacy (bila ada) sudah tersinkron di pivot sebelum operasi detach/attach
+            if ($locked->attachment_media_id !== null) {
+                $locked->attachments()->syncWithoutDetaching([$locked->attachment_media_id]);
+            }
 
-                $locked->attachment_media_id = $mediaFile->id;
-                $locked->save();
+            if ($removeIds !== []) {
+                $locked->attachments()->detach($removeIds);
+                if ($locked->attachment_media_id !== null && in_array((int) $locked->attachment_media_id, $removeIds, true)) {
+                    $locked->attachment_media_id = $locked->attachments()->pluck('media_files.id')->first();
+                    $locked->save();
+                }
+            }
+
+            $currentCount = $locked->attachments()->count();
+            if (($currentCount + count($files)) > 5) {
+                throw ValidationException::withMessages([
+                    'attachments' => 'Total lampiran pada satu tugas maksimal 5 file.',
+                ]);
+            }
+
+            if ($files !== []) {
+                $owner = $actor ?? $locked->pic()->firstOrFail();
+                $newMediaIds = [];
+
+                foreach ($files as $attachmentFile) {
+                    $mediaFile = $this->mediaStorageService->storeUploadedFile(
+                        file: $attachmentFile,
+                        owner: $owner,
+                        category: 'task_attachment'
+                    );
+                    $newMediaIds[] = $mediaFile->id;
+                }
+
+                $locked->attachments()->syncWithoutDetaching($newMediaIds);
+
+                if ($replacePrimaryLegacy || $locked->attachment_media_id === null) {
+                    $locked->attachment_media_id = $newMediaIds[0];
+                    $locked->save();
+                }
             }
 
             return $locked->refresh();
@@ -317,9 +420,15 @@ class TaskService
                     'accepted_by' => $pic->id,
                 ]);
             } else {
-                $locked->update([
+                $updatePayload = [
                     'status' => TaskStatus::RevisionRequested,
-                ]);
+                ];
+
+                if (! empty($data['revision_deadline_at'])) {
+                    $updatePayload['deadline_at'] = Carbon::parse((string) $data['revision_deadline_at'], Task::TIMEZONE);
+                }
+
+                $locked->update($updatePayload);
             }
 
             return $review;
