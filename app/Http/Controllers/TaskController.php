@@ -126,21 +126,28 @@ class TaskController extends Controller
     }
 
     /**
-     * Menyimpan tugas baru sekaligus membuat 1 logbook otomatis dalam DB transaction.
+     * Menyimpan tugas baru (untuk 1 atau beberapa peserta sekaligus) beserta logbook otomatis dalam 1 DB transaction.
      */
     public function store(StoreTaskRequest $request): RedirectResponse
     {
         /** @var User $pic */
         $pic = $request->user();
 
-        $task = $this->taskService->createTask(
+        $tasks = $this->taskService->createTasksForInterns(
             $pic,
             $request->validated(),
-            $request->file('attachment_file')
+            $request->uploadedAttachments()
         );
 
+        if ($tasks->count() > 1) {
+            return redirect()
+                ->route($pic->role.'.tasks.index')
+                ->with('success_title', 'Berhasil Didistribusikan')
+                ->with('status', "Tugas berhasil didistribusikan ke {$tasks->count()} peserta magang dan otomatis tercatat pada Logbook masing-masing peserta.");
+        }
+
         return redirect()
-            ->route($pic->role.'.tasks.show', $task)
+            ->route($pic->role.'.tasks.show', $tasks->first())
             ->with('success_title', 'Berhasil Ditambahkan')
             ->with('status', 'Tugas berhasil dibuat dengan status Ditugaskan dan otomatis tercatat pada Logbook peserta.');
     }
@@ -157,6 +164,7 @@ class TaskController extends Controller
             'intern:id,name,email',
             'acceptedByUser:id,name',
             'attachmentMedia',
+            'attachments',
             'assignmentLogbook',
             'submissions.evidenceMedia',
             'submissions.submitter:id,name',
@@ -175,7 +183,7 @@ class TaskController extends Controller
     {
         Gate::authorize('update', $task);
 
-        $task->load(['intern:id,name,email', 'attachmentMedia']);
+        $task->load(['intern:id,name,email', 'attachmentMedia', 'attachments']);
 
         return view('tasks.edit', [
             'task' => $task,
@@ -183,15 +191,16 @@ class TaskController extends Controller
     }
 
     /**
-     * Memperbarui tugas / memperpanjang deadline / mengganti lampiran (tanpa menduplikasi logbook otomatis).
+     * Memperbarui tugas / memperpanjang deadline / menambah atau melepas lampiran (tanpa menduplikasi logbook otomatis).
      */
     public function update(UpdateTaskRequest $request, Task $task): RedirectResponse
     {
         $this->taskService->updateTask(
-            $task,
-            $request->validated(),
-            $request->file('attachment_file'),
-            $request->user()
+            task: $task,
+            data: $request->validated(),
+            attachmentFiles: $request->uploadedAttachments(),
+            actor: $request->user(),
+            replacePrimaryLegacy: $request->isLegacySingleAttachment()
         );
 
         return redirect()

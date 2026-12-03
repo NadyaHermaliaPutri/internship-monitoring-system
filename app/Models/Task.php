@@ -6,9 +6,11 @@ use App\Enums\TaskStatus;
 use Database\Factories\TaskFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -68,11 +70,45 @@ class Task extends Model
     }
 
     /**
-     * File lampiran / brief opsional yang diunggah oleh PIC saat membuat atau memperbarui tugas.
+     * File lampiran / brief opsional legacy (kolom tunggal attachment_media_id).
      */
     public function attachmentMedia(): BelongsTo
     {
         return $this->belongsTo(MediaFile::class, 'attachment_media_id');
+    }
+
+    /**
+     * Daftar multi-file lampiran tugas melalui tabel pivot task_attachments.
+     */
+    public function attachments(): BelongsToMany
+    {
+        return $this->belongsToMany(MediaFile::class, 'task_attachments', 'task_id', 'media_file_id')
+            ->withTimestamps()
+            ->orderBy('task_attachments.id');
+    }
+
+    /**
+     * Mengembalikan koleksi unik gabungan dari multi-lampiran (task_attachments) dan lampiran legacy (attachment_media_id).
+     *
+     * @return EloquentCollection<int, MediaFile>
+     */
+    public function allAttachments(): EloquentCollection
+    {
+        $items = $this->relationLoaded('attachments')
+            ? $this->attachments
+            : $this->attachments()->get();
+
+        $merged = new EloquentCollection($items->all());
+
+        $legacy = $this->relationLoaded('attachmentMedia')
+            ? $this->attachmentMedia
+            : ($this->attachment_media_id ? $this->attachmentMedia()->first() : null);
+
+        if ($legacy && ! $merged->contains('id', $legacy->id)) {
+            $merged->prepend($legacy);
+        }
+
+        return $merged;
     }
 
     /**

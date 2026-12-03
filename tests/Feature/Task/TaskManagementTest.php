@@ -5,11 +5,14 @@ namespace Tests\Feature\Task;
 use App\Enums\LogbookSource;
 use App\Enums\TaskStatus;
 use App\Models\Logbook;
+use App\Models\MediaFile;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class TaskManagementTest extends TestCase
@@ -621,5 +624,98 @@ class TaskManagementTest extends TestCase
             'title' => 'Tugas Urgent Admin 3 Jam',
             'deadline_at' => $sameDayMinus1Hour,
         ])->assertStatus(422)->assertJsonValidationErrors('deadline_at');
+    }
+
+    public function test_pic_and_admin_can_distribute_task_to_multiple_interns_atomically_with_single_shared_attachment(): void
+    {
+        Storage::fake('local_private');
+
+        $pic = User::factory()->create(['role' => 'pic', 'is_active' => true]);
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $intern1 = User::factory()->create(['role' => 'intern', 'is_active' => true, 'name' => 'Peserta Satu']);
+        $intern2 = User::factory()->create(['role' => 'intern', 'is_active' => true, 'name' => 'Peserta Dua']);
+        $intern3 = User::factory()->create(['role' => 'intern', 'is_active' => true, 'name' => 'Peserta Tiga']);
+        $unselectedIntern = User::factory()->create(['role' => 'intern', 'is_active' => true, 'name' => 'Peserta Empat']);
+        $inactiveIntern = User::factory()->create(['role' => 'intern', 'is_active' => false]);
+
+        // 1. Validasi: menolak intern_user_ids kosong atau mengandung peserta nonaktif / bukan role intern
+        $this->actingAs($pic)->postJson(route('pic.tasks.store'), [
+            'intern_user_ids' => [],
+            'title' => 'Tugas Tanpa Peserta',
+            'deadline_at' => '2026-11-20T17:00',
+        ])->assertStatus(422)->assertJsonValidationErrors('intern_user_ids');
+
+        $this->actingAs($pic)->postJson(route('pic.tasks.store'), [
+            'intern_user_ids' => [$intern1->id, $inactiveIntern->id],
+            'title' => 'Tugas Dengan Peserta Nonaktif',
+            'deadline_at' => '2026-11-20T17:00',
+        ])->assertStatus(422)->assertJsonValidationErrors('intern_user_ids.1');
+
+        $this->actingAs($pic)->postJson(route('pic.tasks.store'), [
+            'intern_user_ids' => [$intern1->id, $pic->id],
+            'title' => 'Tugas Dengan Role Non-Intern',
+            'deadline_at' => '2026-11-20T17:00',
+        ])->assertStatus(422)->assertJsonValidationErrors('intern_user_ids.1');
+
+        $this->assertDatabaseCount('tasks', 0);
+
+        // 2. PIC mendistribusikan 1 tugas + 1 file lampiran ke 3 peserta aktif sekaligus
+        $response = $this->actingAs($pic)->post(route('pic.tasks.store'), [
+            'intern_user_ids' => [$intern1->id, $intern2->id, $intern3->id],
+            'title' => 'Slicing Halaman Landing Page Bersama',
+            'description' => 'Kerjakan bagian masing-masing sesuai brief terlampir.',
+            'deadline_at' => '2026-11-22T17:00',
+            'attachment_file' => UploadedFile::fake()->create('brief-landing-page.pdf', 512, 'application/pdf'),
+        ]);
+
+        $response->assertRedirect(route('pic.tasks.index'));
+        $response->assertSessionHas('status', 'Tugas berhasil didistribusikan ke 3 peserta magang dan otomatis tercatat pada Logbook masing-masing peserta.');
+
+        // Terbentuk 3 baris tasks, 3 baris logbook otomatis, namun HANYA 1 baris media_files & 1 file fisik
+        $this->assertDatabaseCount('tasks', 3);
+        $this->assertDatabaseCount('logbooks', 3);
+        $this->assertDatabaseCount('media_files', 1);
+
+        $media = MediaFile::firstOrFail();
+        $this->assertSame('task_attachment', $media->category);
+        Storage::disk('local_private')->assertExists($media->file_path);
+        $this->assertCount(1, Storage::disk('local_private')->allFiles());
+
+        $task1 = Task::where('intern_user_id', $intern1->id)->firstOrFail();
+        $task2 = Task::where('intern_user_id', $intern2->id)->firstOrFail();
+        $task3 = Task::where('intern_user_id', $intern3->id)->firstOrFail();
+
+        $this->assertSame($media->id, $task1->attachment_media_id);
+        $this->assertSame($media->id, $task2->attachment_media_id);
+        $this->assertSame($media->id, $task3->attachment_media_id);
+
+        // 3. Ketiga peserta penerima berhak mengunduh lampiran bersama (200 OK); peserta ke-4 ditolak (403 Forbidden)
+        $this->actingAs($intern1)->get(route('media.private.show', $media))->assertOk();
+        $this->actingAs($intern2)->get(route('media.private.show', $media))->assertOk();
+        $this->actingAs($intern3)->get(route('media.private.show', $media))->assertOk();
+        $this->actingAs($unselectedIntern)->get(route('media.private.show', $media))->assertForbidden();
+
+        // 4. Progres & review Peserta 1 bersifat independen, tidak memengaruhi tugas Peserta 2 & Peserta 3
+        $this->actingAs($intern1)->post(route('intern.tasks.submissions.store', $task1), [
+            'submission_url' => 'https://github.com/ptwan/landing-page/pull/1',
+        ])->assertRedirect(route('intern.tasks.show', $task1));
+
+        $this->actingAs($pic)->post(route('pic.tasks.reviews.store', $task1), [
+            'decision' => 'accepted',
+            'feedback' => 'Hasil Peserta 1 sudah sesuai.',
+        ])->assertRedirect(route('pic.tasks.show', $task1));
+
+        $this->assertSame(TaskStatus::Accepted, $task1->fresh()->status);
+        $this->assertSame(TaskStatus::Assigned, $task2->fresh()->status);
+        $this->assertSame(TaskStatus::Assigned, $task3->fresh()->status);
+
+        // 5. Admin juga dapat mendistribusikan 1 tugas ke beberapa peserta sekaligus
+        $adminResponse = $this->actingAs($admin)->post(route('admin.tasks.store'), [
+            'intern_user_ids' => [$intern1->id, $intern2->id],
+            'title' => 'Pengumpulan Dokumen Evaluasi Tengah Magang',
+            'deadline_at' => '2026-11-23T17:00',
+        ]);
+        $adminResponse->assertRedirect(route('admin.tasks.index'));
+        $this->assertSame(2, Task::where('pic_user_id', $admin->id)->count());
     }
 }

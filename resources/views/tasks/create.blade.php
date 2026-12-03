@@ -28,24 +28,92 @@
             <form method="POST" action="{{ route($rolePrefix . '.tasks.store') }}" enctype="multipart/form-data" class="space-y-5">
                 @csrf
 
-                <div>
-                    <label for="intern_user_id" class="block text-xs font-bold text-slate-700 mb-1.5">
-                        Peserta Magang Penerima <span class="text-rose-500">*</span>
-                    </label>
-                    <select
-                        id="intern_user_id"
-                        name="intern_user_id"
-                        required
-                        class="w-full px-3.5 py-2.5 text-xs rounded-xl border @error('intern_user_id') border-rose-400 bg-rose-50/40 @else border-slate-200 bg-slate-50/60 @enderror text-slate-800"
+                @php
+                    $oldInternIds = collect(old('intern_user_ids', old('intern_user_id') ? [old('intern_user_id')] : []))
+                        ->map(fn ($id) => (string) $id)
+                        ->all();
+                    $hasInternError = $errors->has('intern_user_ids') || $errors->has('intern_user_ids.*');
+                @endphp
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="block text-xs font-bold text-slate-700">
+                            Peserta Magang Penerima <span class="text-rose-500">*</span>
+                            <span class="font-normal text-slate-400">(bisa pilih lebih dari 1)</span>
+                        </label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="selected-intern-count" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-[#015987] border border-sky-200">
+                                {{ count($oldInternIds) }} peserta dipilih
+                            </span>
+                            <button
+                                type="button"
+                                id="select-all-interns-btn"
+                                class="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 text-[#015987] hover:bg-sky-100 text-[11px] font-semibold transition cursor-pointer"
+                            >
+                                Pilih Semua
+                            </button>
+                            <button
+                                type="button"
+                                id="clear-all-interns-btn"
+                                class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-[11px] font-semibold transition cursor-pointer"
+                            >
+                                Bersihkan Pilihan
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative">
+                        <input
+                            type="text"
+                            id="intern-search-input"
+                            placeholder="Cari nama, email, atau institusi peserta..."
+                            class="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-[#015987]"
+                        >
+                        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </div>
+
+                    <div
+                        id="intern-checkbox-list"
+                        class="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border {{ $hasInternError ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 bg-slate-50/40' }}"
                     >
-                        <option value="">-- Pilih Peserta Magang Aktif --</option>
                         @foreach ($internOptions as $internOption)
-                            <option value="{{ $internOption->id }}" @selected((string) old('intern_user_id') === (string) $internOption->id)>
-                                {{ $internOption->name }} ({{ $internOption->email }})
-                            </option>
+                            @php
+                                $searchHaystack = strtolower(trim($internOption->name.' '.$internOption->email.' '.($internOption->institution ?? '')));
+                                $isChecked = in_array((string) $internOption->id, $oldInternIds, true);
+                            @endphp
+                            <label
+                                data-intern-item
+                                data-search="{{ $searchHaystack }}"
+                                class="flex items-start gap-3 px-3.5 py-2.5 hover:bg-sky-50/60 transition cursor-pointer"
+                            >
+                                <input
+                                    type="checkbox"
+                                    name="intern_user_ids[]"
+                                    value="{{ $internOption->id }}"
+                                    @checked($isChecked)
+                                    class="intern-checkbox mt-0.5 rounded border-slate-300 text-[#015987] focus:ring-[#015987]/30 cursor-pointer"
+                                >
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-bold text-slate-800 truncate">{{ $internOption->name }}</p>
+                                    <p class="text-[11px] text-slate-500 truncate">
+                                        {{ $internOption->email }}
+                                        @if (filled($internOption->institution))
+                                            &bull; <span class="text-slate-600 font-medium">{{ $internOption->institution }}</span>
+                                        @endif
+                                    </p>
+                                </div>
+                            </label>
                         @endforeach
-                    </select>
-                    @error('intern_user_id')
+                        <p id="intern-search-empty" class="hidden px-4 py-6 text-center text-xs text-slate-400">
+                            Tidak ada peserta yang cocok dengan pencarian.
+                        </p>
+                    </div>
+
+                    @error('intern_user_ids')
+                        <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
+                    @enderror
+                    @error('intern_user_ids.*')
                         <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
                     @enderror
                 </div>
@@ -126,20 +194,28 @@
                 </div>
 
                 <div>
-                    <label for="attachment_file" class="block text-xs font-bold text-slate-700 mb-1.5">
-                        Lampiran Tugas / Brief <span class="text-slate-400 font-normal">(Opsional)</span>
+                    <label for="attachments" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        Lampiran Tugas / Brief <span class="text-slate-400 font-normal">(Opsional — bisa lebih dari 1 file)</span>
                     </label>
                     <input
                         type="file"
-                        id="attachment_file"
-                        name="attachment_file"
+                        id="attachments"
+                        name="attachments[]"
+                        multiple
                         accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.rar"
-                        class="w-full px-3 py-2 text-xs rounded-xl border @error('attachment_file') border-rose-400 bg-rose-50/40 @else border-slate-200 bg-slate-50/60 @enderror text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#015987] file:text-white hover:file:bg-[#014467] file:cursor-pointer transition"
+                        class="w-full px-3 py-2 text-xs rounded-xl border @if($errors->has('attachments') || $errors->has('attachments.*')) border-rose-400 bg-rose-50/40 @else border-slate-200 bg-slate-50/60 @endif text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#015987] file:text-white hover:file:bg-[#014467] file:cursor-pointer transition"
                     >
                     <p class="text-[11px] text-slate-400 mt-1">
-                        Format: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/PNG/WEBP, ZIP/RAR • Maksimal <strong>2 MB</strong>.
+                        Maksimal <strong>5 file</strong> &bull; Format: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/PNG/WEBP, ZIP/RAR &bull; Maksimal <strong>2 MB per file</strong>.
                     </p>
-                    @error('attachment_file')
+                    <div id="attachments-preview" class="hidden mt-2.5 space-y-1.5"></div>
+                    <p id="attachments-limit-warning" class="hidden text-[11px] text-rose-600 font-semibold mt-1">
+                        Maksimal 5 file lampiran per tugas. Silakan kurangi jumlah file yang dipilih.
+                    </p>
+                    @error('attachments')
+                        <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
+                    @enderror
+                    @error('attachments.*')
                         <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
                     @enderror
                 </div>
@@ -156,4 +232,97 @@
         @endif
     </div>
 </div>
+
+<script>
+    (function () {
+        const list = document.getElementById('intern-checkbox-list');
+        if (!list) return;
+
+        const searchInput = document.getElementById('intern-search-input');
+        const emptyState = document.getElementById('intern-search-empty');
+        const countBadge = document.getElementById('selected-intern-count');
+        const selectAllBtn = document.getElementById('select-all-interns-btn');
+        const clearAllBtn = document.getElementById('clear-all-interns-btn');
+        const items = Array.from(list.querySelectorAll('[data-intern-item]'));
+        const checkboxes = Array.from(list.querySelectorAll('.intern-checkbox'));
+
+        const updateCount = () => {
+            const checkedCount = checkboxes.filter((cb) => cb.checked).length;
+            if (countBadge) {
+                countBadge.textContent = checkedCount + ' peserta dipilih';
+            }
+        };
+
+        checkboxes.forEach((cb) => cb.addEventListener('change', updateCount));
+
+        selectAllBtn?.addEventListener('click', () => {
+            items.forEach((item) => {
+                if (!item.classList.contains('hidden')) {
+                    const cb = item.querySelector('.intern-checkbox');
+                    if (cb) cb.checked = true;
+                }
+            });
+            updateCount();
+        });
+
+        clearAllBtn?.addEventListener('click', () => {
+            checkboxes.forEach((cb) => {
+                cb.checked = false;
+            });
+            updateCount();
+        });
+
+        searchInput?.addEventListener('input', () => {
+            const keyword = searchInput.value.trim().toLowerCase();
+            let visibleCount = 0;
+
+            items.forEach((item) => {
+                const haystack = item.dataset.search || '';
+                const matched = keyword === '' || haystack.includes(keyword);
+                item.classList.toggle('hidden', !matched);
+                if (matched) visibleCount++;
+            });
+
+            emptyState?.classList.toggle('hidden', visibleCount > 0);
+        });
+
+        updateCount();
+
+        // Preview daftar file lampiran yang dipilih
+        const fileInput = document.getElementById('attachments');
+        const previewBox = document.getElementById('attachments-preview');
+        const limitWarn = document.getElementById('attachments-limit-warning');
+        if (fileInput && previewBox) {
+            const formatBytes = (bytes) => bytes >= 1048576
+                ? (bytes / 1048576).toFixed(2) + ' MB'
+                : (bytes / 1024).toFixed(1) + ' KB';
+
+            fileInput.addEventListener('change', () => {
+                const files = Array.from(fileInput.files || []);
+                previewBox.innerHTML = '';
+                limitWarn?.classList.toggle('hidden', files.length <= 5);
+
+                if (files.length === 0) {
+                    previewBox.classList.add('hidden');
+                    return;
+                }
+
+                previewBox.classList.remove('hidden');
+                files.forEach((file) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-50/60 border border-sky-200/70 text-[11px]';
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'font-semibold text-slate-700 truncate';
+                    nameSpan.textContent = file.name;
+                    const sizeSpan = document.createElement('span');
+                    sizeSpan.className = 'text-slate-500 shrink-0';
+                    sizeSpan.textContent = formatBytes(file.size);
+                    row.appendChild(nameSpan);
+                    row.appendChild(sizeSpan);
+                    previewBox.appendChild(row);
+                });
+            });
+        }
+    })();
+</script>
 @endsection

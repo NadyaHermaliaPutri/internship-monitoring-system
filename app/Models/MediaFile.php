@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class MediaFile extends Model
 {
@@ -47,6 +48,15 @@ class MediaFile extends Model
     }
 
     /**
+     * Tugas-tugas yang melampirkan berkas ini melalui tabel pivot task_attachments.
+     */
+    public function attachedTasks(): BelongsToMany
+    {
+        return $this->belongsToMany(Task::class, 'task_attachments', 'media_file_id', 'task_id')
+            ->withTimestamps();
+    }
+
+    /**
      * Memeriksa apakah file adalah gambar.
      */
     public function isImage(): bool
@@ -69,8 +79,9 @@ class MediaFile extends Model
     {
         $bytes = $this->file_size_bytes;
         if ($bytes >= 1048576) {
-            return number_format($bytes / 1048576, 2) . ' MB';
+            return number_format($bytes / 1048576, 2).' MB';
         }
-        return number_format($bytes / 1024, 1) . ' KB';
+
+        return number_format($bytes / 1024, 1).' KB';
     }
 }

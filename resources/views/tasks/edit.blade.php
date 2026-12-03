@@ -98,37 +98,72 @@
                 @enderror
             </div>
 
-            <div>
-                <label for="attachment_file" class="block text-xs font-bold text-slate-700 mb-1.5">
-                    Lampiran Tugas / Brief <span class="text-slate-400 font-normal">(Opsional — Privat)</span>
-                </label>
-                <input
-                    type="file"
-                    id="attachment_file"
-                    name="attachment_file"
-                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.rar"
-                    class="w-full px-3 py-2 text-xs rounded-xl border @error('attachment_file') border-rose-400 bg-rose-50/40 @else border-slate-200 bg-slate-50/60 @enderror text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#015987] file:text-white hover:file:bg-[#014467] file:cursor-pointer transition"
-                >
-                <p class="text-[11px] text-slate-400 mt-1">
-                    Format: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/PNG/WEBP, ZIP/RAR • Maksimal <strong>2 MB</strong>. Biarkan kosong jika tidak ingin mengganti lampiran.
-                </p>
-                @error('attachment_file')
-                    <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
-                @enderror
+            @php
+                $currentAttachments = $task->allAttachments();
+                $oldRemovedIds = collect(old('remove_attachment_ids', []))->map(fn ($id) => (string) $id)->all();
+            @endphp
+            <div class="space-y-3">
+                <div>
+                    <label for="attachments" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        Tambah Lampiran Tugas / Brief <span class="text-slate-400 font-normal">(Opsional — Privat, maks. total 5 file)</span>
+                    </label>
+                    <input
+                        type="file"
+                        id="attachments"
+                        name="attachments[]"
+                        multiple
+                        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.rar"
+                        class="w-full px-3 py-2 text-xs rounded-xl border @if($errors->has('attachments') || $errors->has('attachments.*')) border-rose-400 bg-rose-50/40 @else border-slate-200 bg-slate-50/60 @endif text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#015987] file:text-white hover:file:bg-[#014467] file:cursor-pointer transition"
+                    >
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Maksimal total <strong>5 file</strong> &bull; Format: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/PNG/WEBP, ZIP/RAR &bull; Maks. <strong>2 MB per file</strong>.
+                    </p>
+                    <div id="edit-attachments-preview" class="hidden mt-2.5 space-y-1.5"></div>
+                    <p id="edit-attachments-limit-warning" class="hidden text-[11px] text-rose-600 font-semibold mt-1">
+                        Total gabungan lampiran melebihi 5 file. Kurangi file baru atau lepas lampiran lama.
+                    </p>
+                    @error('attachments')
+                        <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
+                    @enderror
+                    @error('attachments.*')
+                        <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
+                    @enderror
+                    @error('remove_attachment_ids.*')
+                        <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
 
-                @if ($task->attachmentMedia)
-                    <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-sky-50/70 border border-sky-200/70 text-[11px]">
-                        <div class="text-slate-700 min-w-0">
-                            <span class="font-bold text-[#015987]">Lampiran saat ini:</span>
-                            <span class="break-all">{{ $task->attachmentMedia->original_name }}</span>
-                            <span class="text-slate-500">({{ $task->attachmentMedia->formatted_size }})</span>
-                        </div>
-                        <a
-                            href="{{ route('media.private.show', ['mediaFile' => $task->attachmentMedia->id, 'download' => 1]) }}"
-                            class="font-bold text-[#015987] hover:underline shrink-0"
-                        >
-                            Unduh Lampiran &rarr;
-                        </a>
+                @if ($currentAttachments->isNotEmpty())
+                    <div class="space-y-2">
+                        <p class="text-[11px] font-bold text-slate-600">
+                            Lampiran Saat Ini ({{ $currentAttachments->count() }})
+                        </p>
+                        @foreach ($currentAttachments as $attachment)
+                            <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-sky-50/70 border border-sky-200/70 text-[11px]">
+                                <div class="text-slate-700 min-w-0 flex-1">
+                                    <span class="font-bold text-[#015987] break-all">{{ $attachment->original_name }}</span>
+                                    <span class="text-slate-500">({{ $attachment->formatted_size }})</span>
+                                </div>
+                                <div class="flex items-center gap-3 shrink-0">
+                                    <a
+                                        href="{{ route('media.private.show', ['mediaFile' => $attachment->id, 'download' => 1]) }}"
+                                        class="font-bold text-[#015987] hover:underline"
+                                    >
+                                        Unduh
+                                    </a>
+                                    <label class="inline-flex items-center gap-1.5 text-rose-600 font-semibold cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            name="remove_attachment_ids[]"
+                                            value="{{ $attachment->id }}"
+                                            @checked(in_array((string) $attachment->id, $oldRemovedIds, true))
+                                            class="remove-attachment-checkbox rounded border-rose-300 text-rose-600 focus:ring-rose-500/30 cursor-pointer"
+                                        >
+                                        <span>Lepas lampiran</span>
+                                    </label>
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </div>
@@ -144,4 +179,53 @@
         </form>
     </div>
 </div>
+
+<script>
+    (function () {
+        const fileInput = document.getElementById('attachments');
+        const previewBox = document.getElementById('edit-attachments-preview');
+        const limitWarn = document.getElementById('edit-attachments-limit-warning');
+        const removeCheckboxes = Array.from(document.querySelectorAll('.remove-attachment-checkbox'));
+        const existingTotal = {{ $currentAttachments->count() }};
+        if (!fileInput || !previewBox) return;
+
+        const formatBytes = (bytes) => bytes >= 1048576
+            ? (bytes / 1048576).toFixed(2) + ' MB'
+            : (bytes / 1024).toFixed(1) + ' KB';
+
+        const checkTotal = () => {
+            const removed = removeCheckboxes.filter((cb) => cb.checked).length;
+            const added = (fileInput.files || []).length;
+            limitWarn?.classList.toggle('hidden', (existingTotal - removed + added) <= 5);
+        };
+
+        removeCheckboxes.forEach((cb) => cb.addEventListener('change', checkTotal));
+
+        fileInput.addEventListener('change', () => {
+            const files = Array.from(fileInput.files || []);
+            previewBox.innerHTML = '';
+            checkTotal();
+
+            if (files.length === 0) {
+                previewBox.classList.add('hidden');
+                return;
+            }
+
+            previewBox.classList.remove('hidden');
+            files.forEach((file) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-[11px]';
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'font-semibold text-slate-700 truncate';
+                nameSpan.textContent = '+ ' + file.name;
+                const sizeSpan = document.createElement('span');
+                sizeSpan.className = 'text-slate-500 shrink-0';
+                sizeSpan.textContent = formatBytes(file.size);
+                row.appendChild(nameSpan);
+                row.appendChild(sizeSpan);
+                previewBox.appendChild(row);
+            });
+        });
+    })();
+</script>
 @endsection

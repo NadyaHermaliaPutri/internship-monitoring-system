@@ -4,9 +4,13 @@ namespace App\Http\Requests\Task;
 
 use App\Enums\TaskReviewDecision;
 use App\Models\Task;
+use App\Services\TaskService;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class StoreTaskReviewRequest extends FormRequest
 {
@@ -21,7 +25,7 @@ class StoreTaskReviewRequest extends FormRequest
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
-    public function rules(): array
+    public function rules(TaskService $taskService): array
     {
         return [
             'task_submission_id' => ['nullable', 'integer'],
@@ -39,6 +43,27 @@ class StoreTaskReviewRequest extends FormRequest
                 'string',
                 'min:5',
                 'max:3000',
+            ],
+            'revision_deadline_at' => [
+                'nullable',
+                'date',
+                function (string $attribute, mixed $value, Closure $fail) use ($taskService) {
+                    if ($this->input('decision') !== TaskReviewDecision::RevisionRequested->value || ! is_string($value) || trim($value) === '') {
+                        return;
+                    }
+
+                    try {
+                        $deadline = Carbon::parse($value, Task::TIMEZONE);
+                    } catch (Throwable) {
+                        $fail('Format deadline revisi baru tidak valid.');
+
+                        return;
+                    }
+
+                    if ($deadline->lte($taskService->now())) {
+                        $fail('Deadline revisi baru wajib berada di masa depan (WIB).');
+                    }
+                },
             ],
             // Hardening anti-tampering: status hanya ditentukan oleh decision di backend
             'status' => ['prohibited'],
@@ -61,6 +86,7 @@ class StoreTaskReviewRequest extends FormRequest
             'feedback.required_if' => 'Catatan revisi (feedback) wajib diisi ketika meminta revisi kepada peserta.',
             'feedback.min' => 'Catatan / feedback minimal 5 karakter agar jelas bagi peserta.',
             'feedback.max' => 'Catatan / feedback maksimal 3000 karakter.',
+            'revision_deadline_at.date' => 'Format deadline revisi baru tidak valid.',
         ];
     }
 }
