@@ -98,10 +98,10 @@ class AttendanceController extends Controller
         }
 
         // Gabungkan dan sort manual untuk unified history (paginate 5/page)
-        $allAttendances = $attendanceQuery->get()->map(fn ($a) => ['type' => 'attendance', 'date' => $a->attendance_date, 'data' => $a]);
-        $allLeaves      = $leaveQuery->get()->map(fn ($l) => ['type' => 'leave', 'date' => $l->created_at->toDateString(), 'data' => $l]);
+        $allAttendances = $attendanceQuery->get()->toBase()->map(fn ($a) => ['type' => 'attendance', 'date' => $a->attendance_date, 'data' => $a]);
+        $allLeaves      = $leaveQuery->get()->toBase()->map(fn ($l) => ['type' => 'leave', 'date' => $l->created_at->toDateString(), 'data' => $l]);
 
-        $unified = $allAttendances->merge($allLeaves)
+        $unified = $allAttendances->concat($allLeaves)
             ->sortByDesc('date')
             ->values();
 

@@ -1034,4 +1034,24 @@ class AttendanceTest extends TestCase
         $response->assertSessionHasErrors(['latitude', 'longitude']);
         $this->assertEquals(0, Attendance::where('intern_user_id', $intern->id)->count());
     }
+
+    public function test_intern_with_zero_attendances_and_existing_leave_request_can_view_attendance_page(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-20 08:00:00', 'Asia/Jakarta'));
+        $intern = User::factory()->create(['role' => 'intern', 'is_active' => true]);
+
+        LeaveRequest::create([
+            'intern_user_id' => $intern->id,
+            'leave_type' => 'izin',
+            'start_date' => '2026-11-20',
+            'end_date' => '2026-11-20',
+            'reason' => 'Keperluan keluarga mendadak',
+            'status' => 'pending',
+        ]);
+
+        $response = $this->actingAs($intern)->get('/intern/presensi');
+
+        $response->assertOk();
+        $response->assertSee('Keperluan keluarga mendadak');
+    }
 }
