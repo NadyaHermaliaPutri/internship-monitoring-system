@@ -107,21 +107,21 @@
                     <label for="attachments" class="block text-xs font-bold text-slate-700 mb-1.5">
                         Tambah Lampiran Tugas / Brief <span class="text-slate-400 font-normal">(Opsional — Privat, maks. total 5 file)</span>
                     </label>
-                    <input
-                        type="file"
-                        id="attachments"
-                        name="attachments[]"
-                        multiple
-                        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.rar"
-                        class="w-full px-3 py-2 text-xs rounded-xl border @if($errors->has('attachments') || $errors->has('attachments.*')) border-rose-400 bg-rose-50/40 @else border-slate-200 bg-slate-50/60 @endif text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#015987] file:text-white hover:file:bg-[#014467] file:cursor-pointer transition"
-                    >
+                    <div id="edit-attachments-dropzone" class="rounded-xl transition">
+                        <input
+                            type="file"
+                            id="attachments"
+                            name="attachments[]"
+                            multiple
+                            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.rar"
+                            class="w-full px-3 py-2 text-xs rounded-xl border @if($errors->has('attachments') || $errors->has('attachments.*')) border-rose-400 bg-rose-50/40 @else border-slate-200 bg-slate-50/60 @endif text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#015987] file:text-white hover:file:bg-[#014467] file:cursor-pointer transition"
+                        >
+                    </div>
                     <p class="text-[11px] text-slate-400 mt-1">
-                        Maksimal total <strong>5 file</strong> &bull; Format: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/PNG/WEBP, ZIP/RAR &bull; Maks. <strong>2 MB per file</strong>.
+                        Maksimal total <strong>5 file</strong> (bisa tambah bertahap atau seret file ke sini) &bull; Format: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/PNG/WEBP, ZIP/RAR &bull; Maks. <strong>2 MB per file</strong>.
                     </p>
                     <div id="edit-attachments-preview" class="hidden mt-2.5 space-y-1.5"></div>
-                    <p id="edit-attachments-limit-warning" class="hidden text-[11px] text-rose-600 font-semibold mt-1">
-                        Total gabungan lampiran melebihi 5 file. Kurangi file baru atau lepas lampiran lama.
-                    </p>
+                    <p id="edit-attachments-limit-warning" class="hidden text-[11px] text-amber-700 font-semibold mt-1"></p>
                     @error('attachments')
                         <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
                     @enderror
@@ -183,49 +183,169 @@
 <script>
     (function () {
         const fileInput = document.getElementById('attachments');
+        const dropzone = document.getElementById('edit-attachments-dropzone');
         const previewBox = document.getElementById('edit-attachments-preview');
         const limitWarn = document.getElementById('edit-attachments-limit-warning');
         const removeCheckboxes = Array.from(document.querySelectorAll('.remove-attachment-checkbox'));
         const existingTotal = {{ $currentAttachments->count() }};
+        const MAX_FILES = 5;
         if (!fileInput || !previewBox) return;
+
+        let selectedFiles = [];
 
         const formatBytes = (bytes) => bytes >= 1048576
             ? (bytes / 1048576).toFixed(2) + ' MB'
             : (bytes / 1024).toFixed(1) + ' KB';
 
-        const checkTotal = () => {
+        const fileKey = (file) => `${file.name}::${file.size}::${file.lastModified}`;
+
+        const getRemainingExisting = () => {
             const removed = removeCheckboxes.filter((cb) => cb.checked).length;
-            const added = (fileInput.files || []).length;
-            limitWarn?.classList.toggle('hidden', (existingTotal - removed + added) <= 5);
+            return Math.max(0, existingTotal - removed);
         };
 
-        removeCheckboxes.forEach((cb) => cb.addEventListener('change', checkTotal));
+        const getMaxNewAllowed = () => Math.max(0, MAX_FILES - getRemainingExisting());
 
-        fileInput.addEventListener('change', () => {
-            const files = Array.from(fileInput.files || []);
+        const showWarning = (message) => {
+            if (!limitWarn) return;
+            if (message) {
+                limitWarn.textContent = message;
+                limitWarn.classList.remove('hidden');
+            } else {
+                limitWarn.textContent = '';
+                limitWarn.classList.add('hidden');
+            }
+        };
+
+        const syncInputFiles = () => {
+            if (typeof DataTransfer === 'undefined') return;
+            const dt = new DataTransfer();
+            selectedFiles.forEach((file) => dt.items.add(file));
+            fileInput.files = dt.files;
+            if (selectedFiles.length === 0) {
+                fileInput.value = '';
+            }
+        };
+
+        const checkTotal = () => {
+            const totalCombined = getRemainingExisting() + selectedFiles.length;
+            if (totalCombined > MAX_FILES) {
+                showWarning(`Total gabungan lampiran saat ini ${totalCombined} file (maksimal ${MAX_FILES} file). Hapus sebagian file baru atau centang "Lepas lampiran" pada file lama.`);
+            } else {
+                showWarning('');
+            }
+        };
+
+        const renderPreview = () => {
             previewBox.innerHTML = '';
-            checkTotal();
 
-            if (files.length === 0) {
+            if (selectedFiles.length === 0) {
                 previewBox.classList.add('hidden');
                 return;
             }
 
             previewBox.classList.remove('hidden');
-            files.forEach((file) => {
+            selectedFiles.forEach((file, index) => {
                 const row = document.createElement('div');
                 row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-[11px]';
+
+                const infoWrap = document.createElement('div');
+                infoWrap.className = 'flex items-center gap-2 min-w-0 flex-1';
+
                 const nameSpan = document.createElement('span');
                 nameSpan.className = 'font-semibold text-slate-700 truncate';
                 nameSpan.textContent = '+ ' + file.name;
+
                 const sizeSpan = document.createElement('span');
                 sizeSpan.className = 'text-slate-500 shrink-0';
-                sizeSpan.textContent = formatBytes(file.size);
-                row.appendChild(nameSpan);
-                row.appendChild(sizeSpan);
+                sizeSpan.textContent = '(' + formatBytes(file.size) + ')';
+
+                infoWrap.appendChild(nameSpan);
+                infoWrap.appendChild(sizeSpan);
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.setAttribute('aria-label', 'Hapus ' + file.name);
+                removeBtn.title = 'Hapus file';
+                removeBtn.className = 'inline-flex items-center justify-center w-5 h-5 rounded-md text-rose-600 hover:bg-rose-100 font-bold text-xs shrink-0 transition cursor-pointer';
+                removeBtn.textContent = '×';
+                removeBtn.addEventListener('click', () => {
+                    selectedFiles.splice(index, 1);
+                    syncInputFiles();
+                    checkTotal();
+                    renderPreview();
+                });
+
+                row.appendChild(infoWrap);
+                row.appendChild(removeBtn);
                 previewBox.appendChild(row);
             });
+        };
+
+        const addFiles = (incomingList) => {
+            const incoming = Array.from(incomingList || []);
+            if (incoming.length === 0) {
+                syncInputFiles();
+                return;
+            }
+
+            const existingKeys = new Set(selectedFiles.map(fileKey));
+            const maxNewAllowed = getMaxNewAllowed();
+            let overflowCount = 0;
+
+            incoming.forEach((file) => {
+                const key = fileKey(file);
+                if (existingKeys.has(key)) {
+                    return;
+                }
+                if (selectedFiles.length >= maxNewAllowed) {
+                    overflowCount++;
+                    return;
+                }
+                selectedFiles.push(file);
+                existingKeys.add(key);
+            });
+
+            syncInputFiles();
+            renderPreview();
+
+            if (overflowCount > 0) {
+                const remainingSlotText = maxNewAllowed === 0
+                    ? 'Slot lampiran sudah penuh (5 file). Lepas lampiran lama terlebih dahulu untuk menambah file baru.'
+                    : `Sisa slot lampiran maksimal ${maxNewAllowed} file baru (total maksimal ${MAX_FILES} file). ${overflowCount} file tambahan diabaikan tanpa menghapus file yang sudah dipilih.`;
+                showWarning(remainingSlotText);
+            } else {
+                checkTotal();
+            }
+        };
+
+        removeCheckboxes.forEach((cb) => cb.addEventListener('change', checkTotal));
+
+        fileInput.addEventListener('change', () => {
+            addFiles(fileInput.files);
         });
+
+        if (dropzone) {
+            ['dragenter', 'dragover'].forEach((evtName) => {
+                dropzone.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    dropzone.classList.add('ring-2', 'ring-sky-400/60', 'bg-sky-50/40');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach((evtName) => {
+                dropzone.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    dropzone.classList.remove('ring-2', 'ring-sky-400/60', 'bg-sky-50/40');
+                });
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                if (e.dataTransfer?.files?.length) {
+                    addFiles(e.dataTransfer.files);
+                }
+            });
+        }
     })();
 </script>
 @endsection
