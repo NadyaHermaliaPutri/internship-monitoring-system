@@ -6,6 +6,7 @@ use App\Http\Requests\PushSubscription\StorePushSubscriptionRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use NotificationChannels\WebPush\PushSubscription;
 
 class PushSubscriptionController extends Controller
 {
@@ -49,7 +50,7 @@ class PushSubscriptionController extends Controller
         }
 
         $validated = $request->validate([
-            'endpoint' => ['required', 'url', 'max:500'],
+            'endpoint' => ['required', 'url', 'max:' . PushSubscription::ENDPOINT_MAX_LENGTH],
         ]);
 
         $user->deletePushSubscription($validated['endpoint']);

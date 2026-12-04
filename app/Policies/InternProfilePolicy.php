@@ -23,8 +23,8 @@ class InternProfilePolicy
      */
     public function before(User $user, string $ability): bool|null
     {
-        if ($user->isAdmin()) {
-            return true; // Admin selalu diizinkan tanpa cek lebih lanjut
+        if ($user->isAdmin() || $user->hasPermission('intern_profiles.manage')) {
+            return true; // Admin atau pemilik izin intern_profiles.manage selalu diizinkan
         }
 
         return null; // Lanjutkan ke method Policy spesifik untuk role lain

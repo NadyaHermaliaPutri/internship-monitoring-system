@@ -166,71 +166,89 @@
                 @endif
             </div>
 
-            <!-- 3. Navigasi Sidebar Hierarkis -->
+            <!-- 3. Navigasi Sidebar Hierarkis (100% Dinamis Berbasis Permission Slug) -->
             @php
-                $userRole = auth()->user()?->role ?? 'intern';
+                $currentUser = auth()->user();
+                $currentUser?->loadMissing('assignedRole.permissions');
+
+                $can = fn (string $permission): bool => (bool) ($currentUser?->hasPermission($permission) || $currentUser?->isAdmin());
+                $canAny = fn (array $permissions): bool => (bool) ($currentUser?->hasAnyPermission($permissions) || $currentUser?->isAdmin());
+
+                $dashboardPath = $currentUser?->getDashboardRoute() ?? '/';
+                $dashboardUrl = $dashboardPath !== '/' ? url($dashboardPath) : url('/');
+                $isPicContext = $currentUser?->assignedRole?->slug === 'pic' || $dashboardPath === '/pic/dashboard';
+                $isInternContext = $currentUser?->assignedRole?->slug === 'intern' || $dashboardPath === '/intern/dashboard';
 
                 $isDashboardActive = request()->routeIs('*.dashboard');
                 $isLogbookActive = request()->routeIs('*.logbooks.*');
                 $isTaskActive = request()->routeIs('*.tasks.*');
 
-                // Status Aktif Admin
+                // Status Aktif Absensi & Manajemen
                 $isAdminAttendanceActive = request()->routeIs('admin.attendance.*');
                 $isAdminLeaveActive = request()->routeIs('admin.leave.*');
                 $isAdminCalendarActive = request()->routeIs('admin.calendar.*');
-                $isAdminAbsensiOpen = $isAdminAttendanceActive || $isAdminLeaveActive || $isAdminCalendarActive;
+                $isInternAttendanceActive = request()->routeIs('intern.attendance.*');
+                $isInternLeaveActive = request()->routeIs('intern.leave.*');
+                $isAbsensiOpen = $isAdminAttendanceActive || $isAdminLeaveActive || $isAdminCalendarActive || $isInternAttendanceActive || $isInternLeaveActive;
+
                 $isEwsActive = request()->routeIs('admin.ews.*');
                 $isInternProfileActive = request()->routeIs('admin.intern-profiles.*');
                 $isUserManagementActive = request()->routeIs('admin.users.*');
+                $isRolesActive = request()->routeIs('admin.roles.*');
                 $isReportsActive = request()->routeIs('admin.reports.*');
                 $isAuditLogsActive = request()->routeIs('admin.audit-logs.*');
 
-                // Status Aktif Intern
-                $isInternAttendanceActive = request()->routeIs('intern.attendance.*');
-                $isInternLeaveActive = request()->routeIs('intern.leave.*');
-                $isInternAbsensiOpen = $isInternAttendanceActive || $isInternLeaveActive;
+                // Penentuan rute dinamis Logbook & Penugasan
+                $canMonitorLogbooks = $can('logbooks.monitor');
+                $logbookRoute = $canMonitorLogbooks
+                    ? ($isPicContext ? route('pic.logbooks.index') : route('admin.logbooks.index'))
+                    : ($isPicContext ? route('pic.logbooks.index') : route('intern.logbooks.index'));
+                $logbookLabel = ($can('logbooks.create') && ! $canMonitorLogbooks) ? 'Logbook Harian' : 'Logbook Peserta';
+
+                $canManageTasks = $canAny(['tasks.manage', 'tasks.review']);
+                $taskRoute = $canManageTasks
+                    ? ($isPicContext ? route('pic.tasks.index') : route('admin.tasks.index'))
+                    : route('intern.tasks.index');
+                $taskLabel = $canManageTasks ? 'Kelola Penugasan' : 'Penugasan Saya';
             @endphp
 
             <nav class="w-full space-y-1.5 pb-6" aria-label="Menu Utama">
 
-                {{-- ====================================================== --}}
-                {{-- A. MENU ROLE ADMIN                                     --}}
-                {{-- ====================================================== --}}
-                @if($userRole === 'admin')
-                    <!-- 1. Beranda -->
-                    <div class="relative w-full pl-5 {{ $isDashboardActive ? 'z-10' : '' }}">
-                        <a href="{{ route('admin.dashboard') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isDashboardActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                            @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                            <svg class="w-4 h-4 {{ $isDashboardActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-                                <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-                                <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-                                <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-                            </svg>
-                            <span>Beranda</span>
-                            @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                        </a>
-                    </div>
+                <!-- 1. Beranda -->
+                <div class="relative w-full pl-5 {{ $isDashboardActive ? 'z-10' : '' }}">
+                    <a href="{{ $dashboardUrl }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isDashboardActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                        @if($isDashboardActive)
+                            <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
+                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
+                            </span>
+                        @endif
+                        <svg class="w-4 h-4 {{ $isDashboardActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                        </svg>
+                        <span>Beranda</span>
+                        @if($isDashboardActive)
+                            <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
+                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
+                            </span>
+                        @endif
+                    </a>
+                </div>
 
-                    <!-- 2. Absensi (Menu Beranak / Accordion Alpine.js) -->
-                    <div x-data="{ open: @json($isAdminAbsensiOpen) }" class="w-full">
+                <!-- 2. Absensi (Menu Beranak / Accordion Alpine.js) -->
+                @if($canAny(['attendance.view', 'attendance.manage', 'leave.verify', 'leave.apply', 'calendar.manage']))
+                    <div x-data="{ open: @json($isAbsensiOpen) }" class="w-full">
                         <div class="pl-5 pr-3">
                             <button
                                 type="button"
                                 @click="open = !open"
                                 :aria-expanded="open.toString()"
-                                class="w-full flex items-center justify-between gap-3 py-3 pl-4 pr-3.5 rounded-xl text-xs transition cursor-pointer {{ $isAdminAbsensiOpen ? 'bg-white/15 text-white font-bold shadow-2xs' : 'text-sky-100 hover:bg-white/10 font-medium' }}"
+                                class="w-full flex items-center justify-between gap-3 py-3 pl-4 pr-3.5 rounded-xl text-xs transition cursor-pointer {{ $isAbsensiOpen ? 'bg-white/15 text-white font-bold shadow-2xs' : 'text-sky-100 hover:bg-white/10 font-medium' }}"
                             >
                                 <span class="flex items-center gap-3 min-w-0">
-                                    <svg class="w-4 h-4 {{ $isAdminAbsensiOpen ? 'text-white' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <svg class="w-4 h-4 {{ $isAbsensiOpen ? 'text-white' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                     </svg>
                                     <span class="truncate">Absensi</span>
@@ -253,68 +271,116 @@
                             x-transition:leave="transition ease-in duration-100"
                             x-transition:leave-start="opacity-100 translate-y-0"
                             x-transition:leave-end="opacity-0 -translate-y-1"
-                            @if(! $isAdminAbsensiOpen) x-cloak @endif
+                            @if(! $isAbsensiOpen) x-cloak @endif
                             class="mt-1 space-y-1"
                         >
-                            <!-- Sub-menu 2.1: Presensi Peserta -->
-                            <div class="relative w-full pl-5 {{ $isAdminAttendanceActive ? 'z-10' : '' }}">
-                                <a href="{{ route('admin.attendance.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminAttendanceActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                                    @if($isAdminAttendanceActive)
-                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminAttendanceActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
-                                    <span>Presensi Peserta</span>
-                                    @if($isAdminAttendanceActive)
-                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                </a>
-                            </div>
+                            @if($can('attendance.manage') || ($can('attendance.view') && ! $isInternContext))
+                                <!-- Sub-menu: Presensi Peserta -->
+                                <div class="relative w-full pl-5 {{ $isAdminAttendanceActive ? 'z-10' : '' }}">
+                                    <a href="{{ route('admin.attendance.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminAttendanceActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                                        @if($isAdminAttendanceActive)
+                                            <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                        <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminAttendanceActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
+                                        <span>Presensi Peserta</span>
+                                        @if($isAdminAttendanceActive)
+                                            <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                    </a>
+                                </div>
+                            @endif
 
-                            <!-- Sub-menu 2.2: Verifikasi Izin/Sakit -->
-                            <div class="relative w-full pl-5 {{ $isAdminLeaveActive ? 'z-10' : '' }}">
-                                <a href="{{ route('admin.leave.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminLeaveActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                                    @if($isAdminLeaveActive)
-                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminLeaveActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
-                                    <span>Verifikasi Izin/Sakit</span>
-                                    @if($isAdminLeaveActive)
-                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                </a>
-                            </div>
+                            @if($can('attendance.view') && $isInternContext)
+                                <!-- Sub-menu: Presensi Masuk -->
+                                <div class="relative w-full pl-5 {{ $isInternAttendanceActive ? 'z-10' : '' }}">
+                                    <a href="{{ route('intern.attendance.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isInternAttendanceActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                                        @if($isInternAttendanceActive)
+                                            <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                        <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isInternAttendanceActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
+                                        <span>Presensi Masuk</span>
+                                        @if($isInternAttendanceActive)
+                                            <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                    </a>
+                                </div>
+                            @endif
 
-                            <!-- Sub-menu 2.3: Kalender Kerja -->
-                            <div class="relative w-full pl-5 {{ $isAdminCalendarActive ? 'z-10' : '' }}">
-                                <a href="{{ route('admin.calendar.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminCalendarActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                                    @if($isAdminCalendarActive)
-                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminCalendarActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
-                                    <span>Kalender Kerja</span>
-                                    @if($isAdminCalendarActive)
-                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                </a>
-                            </div>
+                            @if($can('leave.verify'))
+                                <!-- Sub-menu: Verifikasi Izin/Sakit -->
+                                <div class="relative w-full pl-5 {{ $isAdminLeaveActive ? 'z-10' : '' }}">
+                                    <a href="{{ route('admin.leave.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminLeaveActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                                        @if($isAdminLeaveActive)
+                                            <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                        <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminLeaveActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
+                                        <span>Verifikasi Izin/Sakit</span>
+                                        @if($isAdminLeaveActive)
+                                            <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                    </a>
+                                </div>
+                            @endif
+
+                            @if($can('leave.apply') && ! $currentUser?->isAdmin())
+                                <!-- Sub-menu: Pengajuan Izin -->
+                                <div class="relative w-full pl-5 {{ $isInternLeaveActive ? 'z-10' : '' }}">
+                                    <a href="{{ route('intern.leave.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isInternLeaveActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                                        @if($isInternLeaveActive)
+                                            <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                        <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isInternLeaveActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
+                                        <span>Pengajuan Izin</span>
+                                        @if($isInternLeaveActive)
+                                            <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                    </a>
+                                </div>
+                            @endif
+
+                            @if($can('calendar.manage'))
+                                <!-- Sub-menu: Kalender Kerja -->
+                                <div class="relative w-full pl-5 {{ $isAdminCalendarActive ? 'z-10' : '' }}">
+                                    <a href="{{ route('admin.calendar.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isAdminCalendarActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                                        @if($isAdminCalendarActive)
+                                            <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                        <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isAdminCalendarActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
+                                        <span>Kalender Kerja</span>
+                                        @if($isAdminCalendarActive)
+                                            <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
+                                                <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
+                                            </span>
+                                        @endif
+                                    </a>
+                                </div>
+                            @endif
                         </div>
                     </div>
+                @endif
 
-                    <!-- 3. Logbook Peserta -->
+                <!-- 3. Logbook -->
+                @if($canAny(['logbooks.monitor', 'logbooks.create', 'logbooks.view']))
                     <div class="relative w-full pl-5 {{ $isLogbookActive ? 'z-10' : '' }}">
-                        <a href="{{ route('admin.logbooks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isLogbookActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                        <a href="{{ $logbookRoute }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isLogbookActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isLogbookActive)
                                 <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
@@ -323,7 +389,7 @@
                             <svg class="w-4 h-4 {{ $isLogbookActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
-                            <span>Logbook Peserta</span>
+                            <span>{{ $logbookLabel }}</span>
                             @if($isLogbookActive)
                                 <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
@@ -331,10 +397,12 @@
                             @endif
                         </a>
                     </div>
+                @endif
 
-                    <!-- 4. Kelola Penugasan -->
+                <!-- 4. Penugasan -->
+                @if($canAny(['tasks.manage', 'tasks.review', 'tasks.view']))
                     <div class="relative w-full pl-5 {{ $isTaskActive ? 'z-10' : '' }}">
-                        <a href="{{ route('admin.tasks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isTaskActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                        <a href="{{ $taskRoute }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isTaskActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isTaskActive)
                                 <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
@@ -343,7 +411,7 @@
                             <svg class="w-4 h-4 {{ $isTaskActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
                             </svg>
-                            <span>Kelola Penugasan</span>
+                            <span>{{ $taskLabel }}</span>
                             @if($isTaskActive)
                                 <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
@@ -351,8 +419,10 @@
                             @endif
                         </a>
                     </div>
+                @endif
 
-                    <!-- 4. Early Warning System (EWS) -->
+                <!-- 5. Early Warning System (EWS) -->
+                @if($can('ews.view'))
                     <div class="relative w-full pl-5 {{ $isEwsActive ? 'z-10' : '' }}">
                         <a href="{{ \Illuminate\Support\Facades\Route::has('admin.ews.index') ? route('admin.ews.index') : '#' }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isEwsActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isEwsActive)
@@ -371,8 +441,10 @@
                             @endif
                         </a>
                     </div>
+                @endif
 
-                    <!-- 5. Profil Peserta -->
+                <!-- 6. Profil Peserta -->
+                @if($can('intern_profiles.manage'))
                     <div class="relative w-full pl-5 {{ $isInternProfileActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.intern-profiles.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isInternProfileActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isInternProfileActive)
@@ -392,8 +464,10 @@
                             @endif
                         </a>
                     </div>
+                @endif
 
-                    <!-- 6. Kelola Akun -->
+                <!-- 7. Kelola Akun -->
+                @if($can('users.manage'))
                     <div class="relative w-full pl-5 {{ $isUserManagementActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.users.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isUserManagementActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isUserManagementActive)
@@ -412,8 +486,32 @@
                             @endif
                         </a>
                     </div>
+                @endif
 
-                    <!-- 7. Laporan & Rekap -->
+                <!-- 8. Role & Hak Akses -->
+                @if($can('roles.manage'))
+                    <div class="relative w-full pl-5 {{ $isRolesActive ? 'z-10' : '' }}">
+                        <a href="{{ route('admin.roles.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isRolesActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
+                            @if($isRolesActive)
+                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
+                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
+                                </span>
+                            @endif
+                            <svg class="w-4 h-4 {{ $isRolesActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                            </svg>
+                            <span>Role &amp; Hak Akses</span>
+                            @if($isRolesActive)
+                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
+                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
+                                </span>
+                            @endif
+                        </a>
+                    </div>
+                @endif
+
+                <!-- 9. Laporan & Rekap -->
+                @if($can('reports.view'))
                     <div class="relative w-full pl-5 {{ $isReportsActive ? 'z-10' : '' }}">
                         <a href="{{ \Illuminate\Support\Facades\Route::has('admin.reports.index') ? route('admin.reports.index') : '#' }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isReportsActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isReportsActive)
@@ -432,8 +530,10 @@
                             @endif
                         </a>
                     </div>
+                @endif
 
-                    <!-- 8. Audit Log -->
+                <!-- 10. Audit Log -->
+                @if($can('audit_logs.view'))
                     <div class="relative w-full pl-5 {{ $isAuditLogsActive ? 'z-10' : '' }}">
                         <a href="{{ route('admin.audit-logs.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isAuditLogsActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
                             @if($isAuditLogsActive)
@@ -446,215 +546,6 @@
                             </svg>
                             <span>Audit Log</span>
                             @if($isAuditLogsActive)
-                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                        </a>
-                    </div>
-
-                {{-- ====================================================== --}}
-                {{-- B. MENU ROLE PIC                                       --}}
-                {{-- ====================================================== --}}
-                @elseif($userRole === 'pic')
-                    <!-- 1. Beranda -->
-                    <div class="relative w-full pl-5 {{ $isDashboardActive ? 'z-10' : '' }}">
-                        <a href="{{ route('pic.dashboard') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isDashboardActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                            @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                            <svg class="w-4 h-4 {{ $isDashboardActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-                                <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-                                <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-                                <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-                            </svg>
-                            <span>Beranda</span>
-                            @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                        </a>
-                    </div>
-
-                    <!-- 2. Logbook Peserta -->
-                    <div class="relative w-full pl-5 {{ $isLogbookActive ? 'z-10' : '' }}">
-                        <a href="{{ route('pic.logbooks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isLogbookActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                            @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                            <svg class="w-4 h-4 {{ $isLogbookActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span>Logbook Peserta</span>
-                            @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                        </a>
-                    </div>
-
-                    <!-- 3. Kelola Penugasan -->
-                    <div class="relative w-full pl-5 {{ $isTaskActive ? 'z-10' : '' }}">
-                        <a href="{{ route('pic.tasks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isTaskActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                            @if($isTaskActive)
-                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                            <svg class="w-4 h-4 {{ $isTaskActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-                            </svg>
-                            <span>Kelola Penugasan</span>
-                            @if($isTaskActive)
-                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                        </a>
-                    </div>
-
-                {{-- ====================================================== --}}
-                {{-- C. MENU ROLE PESERTA (INTERN)                          --}}
-                {{-- ====================================================== --}}
-                @else
-                    <!-- 1. Beranda -->
-                    <div class="relative w-full pl-5 {{ $isDashboardActive ? 'z-10' : '' }}">
-                        <a href="{{ route('intern.dashboard') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isDashboardActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                            @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                            <svg class="w-4 h-4 {{ $isDashboardActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-                                <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-                                <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-                                <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-                            </svg>
-                            <span>Beranda</span>
-                            @if($isDashboardActive)
-                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                        </a>
-                    </div>
-
-                    <!-- 2. Absensi (Menu Beranak / Accordion Alpine.js) -->
-                    <div x-data="{ open: @json($isInternAbsensiOpen) }" class="w-full">
-                        <div class="pl-5 pr-3">
-                            <button
-                                type="button"
-                                @click="open = !open"
-                                :aria-expanded="open.toString()"
-                                class="w-full flex items-center justify-between gap-3 py-3 pl-4 pr-3.5 rounded-xl text-xs transition cursor-pointer {{ $isInternAbsensiOpen ? 'bg-white/15 text-white font-bold shadow-2xs' : 'text-sky-100 hover:bg-white/10 font-medium' }}"
-                            >
-                                <span class="flex items-center gap-3 min-w-0">
-                                    <svg class="w-4 h-4 {{ $isInternAbsensiOpen ? 'text-white' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                    </svg>
-                                    <span class="truncate">Absensi</span>
-                                </span>
-                                <svg
-                                    class="w-3.5 h-3.5 text-sky-200 flex-shrink-0 transition-transform duration-200"
-                                    :class="{ 'rotate-180': open }"
-                                    fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"
-                                >
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                                </svg>
-                            </button>
-                        </div>
-
-                        <div
-                            x-show="open"
-                            x-transition:enter="transition ease-out duration-150"
-                            x-transition:enter-start="opacity-0 -translate-y-1"
-                            x-transition:enter-end="opacity-100 translate-y-0"
-                            x-transition:leave="transition ease-in duration-100"
-                            x-transition:leave-start="opacity-100 translate-y-0"
-                            x-transition:leave-end="opacity-0 -translate-y-1"
-                            @if(! $isInternAbsensiOpen) x-cloak @endif
-                            class="mt-1 space-y-1"
-                        >
-                            <!-- Sub-menu 2.1: Presensi Masuk -->
-                            <div class="relative w-full pl-5 {{ $isInternAttendanceActive ? 'z-10' : '' }}">
-                                <a href="{{ route('intern.attendance.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isInternAttendanceActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                                    @if($isInternAttendanceActive)
-                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isInternAttendanceActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
-                                    <span>Presensi Masuk</span>
-                                    @if($isInternAttendanceActive)
-                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                </a>
-                            </div>
-
-                            <!-- Sub-menu 2.2: Pengajuan Izin -->
-                            <div class="relative w-full pl-5 {{ $isInternLeaveActive ? 'z-10' : '' }}">
-                                <a href="{{ route('intern.leave.index') }}" class="relative flex items-center gap-2.5 py-2.5 pl-9 pr-6 {{ $isInternLeaveActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100/85 hover:text-white hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                                    @if($isInternLeaveActive)
-                                        <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {{ $isInternLeaveActive ? 'bg-[#015987]' : 'bg-sky-300/60' }}"></span>
-                                    <span>Pengajuan Izin</span>
-                                    @if($isInternLeaveActive)
-                                        <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                            <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                        </span>
-                                    @endif
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 3. Logbook Harian -->
-                    <div class="relative w-full pl-5 {{ $isLogbookActive ? 'z-10' : '' }}">
-                        <a href="{{ route('intern.logbooks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isLogbookActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                            @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                            <svg class="w-4 h-4 {{ $isLogbookActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span>Logbook Harian</span>
-                            @if($isLogbookActive)
-                                <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                        </a>
-                    </div>
-
-                    <!-- 4. Penugasan Saya -->
-                    <div class="relative w-full pl-5 {{ $isTaskActive ? 'z-10' : '' }}">
-                        <a href="{{ route('intern.tasks.index') }}" class="relative flex items-center gap-3 py-3 pl-4 pr-6 {{ $isTaskActive ? 'bg-[#eef4f8] text-[#015987] font-bold' : 'text-sky-100 hover:bg-white/10 font-medium' }} text-xs rounded-l-full w-full transition">
-                            @if($isTaskActive)
-                                <span class="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
-                                    <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 0 L20 20 L0 20 A20 20 0 0 0 20 0 Z" fill="#eef4f8"/></svg>
-                                </span>
-                            @endif
-                            <svg class="w-4 h-4 {{ $isTaskActive ? 'text-[#015987]' : 'text-sky-200' }} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-                            </svg>
-                            <span>Penugasan Saya</span>
-                            @if($isTaskActive)
                                 <span class="hidden lg:block absolute -bottom-[19px] right-0 w-5 h-5 pointer-events-none">
                                     <svg viewBox="0 0 20 20" fill="none" class="w-full h-full"><path d="M20 20 L20 0 L0 0 A20 20 0 0 1 20 20 Z" fill="#eef4f8"/></svg>
                                 </span>
@@ -951,6 +842,7 @@
                 const enableBtn = document.getElementById('push-enable-btn');
 
                 if (!vapidPublicKey || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+                    console.warn('[WebPush] Tidak tersedia: pastikan browser mendukung Service Worker/Push API dan diakses melalui HTTPS atau localhost.');
                     return;
                 }
 
@@ -968,12 +860,12 @@
                 async function sendSubscriptionToServer(subscription) {
                     const subJson = subscription.toJSON();
                     if (!subJson || !subJson.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
-                        return;
+                        throw new Error('Data subscription dari browser tidak lengkap.');
                     }
 
                     const encoding = (PushManager.supportedContentEncodings && PushManager.supportedContentEncodings[0]) || 'aes128gcm';
 
-                    await fetch(pushStoreUrl, {
+                    const response = await fetch(pushStoreUrl, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -991,9 +883,23 @@
                             content_encoding: encoding
                         })
                     });
+
+                    if (!response.ok) {
+                        let errorMessage = `Gagal menyimpan subscription (HTTP ${response.status}).`;
+                        try {
+                            const errBody = await response.json();
+                            if (errBody?.message) {
+                                errorMessage = errBody.message;
+                            }
+                        } catch (_) {}
+                        console.error('[WebPush] Server menolak subscription:', response.status, errorMessage);
+                        throw new Error(errorMessage);
+                    }
+
+                    return response.json();
                 }
 
-                async function ensurePushSubscription() {
+                async function ensurePushSubscription(showFeedback = false) {
                     try {
                         const registration = await navigator.serviceWorker.ready;
                         let subscription = await registration.pushManager.getSubscription();
@@ -1004,13 +910,28 @@
                             });
                         }
                         await sendSubscriptionToServer(subscription);
+
+                        if (showFeedback && typeof window.showSuccessAlert === 'function') {
+                            window.showSuccessAlert(
+                                'Notifikasi Diaktifkan',
+                                'Perangkat ini berhasil didaftarkan untuk menerima notifikasi tugas.'
+                            );
+                        }
+                        return true;
                     } catch (err) {
-                        console.warn('Sinkronisasi Web Push gagal:', err);
+                        console.error('[WebPush] Sinkronisasi Web Push gagal:', err);
+                        if (showFeedback && typeof window.showErrorAlert === 'function') {
+                            window.showErrorAlert(
+                                'Gagal Mengaktifkan Notifikasi',
+                                err?.message || 'Terjadi kendala saat mendaftarkan push notification di perangkat ini.'
+                            );
+                        }
+                        return false;
                     }
                 }
 
                 if (Notification.permission === 'granted') {
-                    ensurePushSubscription();
+                    ensurePushSubscription(false);
                 } else if (Notification.permission !== 'denied' && enableBtn) {
                     enableBtn.classList.remove('hidden');
                     enableBtn.classList.add('inline-flex');
@@ -1019,12 +940,25 @@
                         try {
                             const permission = await Notification.requestPermission();
                             if (permission === 'granted') {
-                                await ensurePushSubscription();
-                                enableBtn.classList.add('hidden');
-                                enableBtn.classList.remove('inline-flex');
+                                const saved = await ensurePushSubscription(true);
+                                if (saved) {
+                                    enableBtn.classList.add('hidden');
+                                    enableBtn.classList.remove('inline-flex');
+                                }
+                            } else if (permission === 'denied' && typeof window.showErrorAlert === 'function') {
+                                window.showErrorAlert(
+                                    'Izin Notifikasi Ditolak',
+                                    'Anda menolak izin notifikasi browser. Aktifkan izin notifikasi di pengaturan situs browser bila ingin menggunakannya.'
+                                );
                             }
                         } catch (err) {
-                            console.warn('Aktivasi notifikasi gagal:', err);
+                            console.error('[WebPush] Aktivasi notifikasi gagal:', err);
+                            if (typeof window.showErrorAlert === 'function') {
+                                window.showErrorAlert(
+                                    'Aktivasi Notifikasi Gagal',
+                                    err?.message || 'Tidak dapat meminta izin notifikasi pada browser ini.'
+                                );
+                            }
                         }
                     });
                 }

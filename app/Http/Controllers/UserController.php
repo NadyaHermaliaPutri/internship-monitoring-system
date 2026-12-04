@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\PicAssignment;
+use App\Models\Role;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\AuditLogService;
@@ -27,7 +28,7 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         $this->authorize('viewAny', User::class);
-        $query = User::with(['internProfile', 'picProfile', 'picAssignments']);
+        $query = User::with(['internProfile', 'picProfile', 'picAssignments', 'assignedRole']);
 
         // 1. Filter Tab (Semua, Aktif, Intern, PIC, Nonaktif)
         $tab = $request->input('tab', 'all');
@@ -132,7 +133,12 @@ class UserController extends Controller
             return $user;
         });
 
-        return view('admin.users.index', compact('users', 'stats', 'tab'));
+        $roles = Role::where('is_active', true)
+            ->orderByDesc('is_system')
+            ->orderBy('id')
+            ->get();
+
+        return view('admin.users.index', compact('users', 'stats', 'tab', 'roles'));
     }
 
     /**
@@ -154,12 +160,14 @@ class UserController extends Controller
     {
         $this->authorize('create', User::class);
         $validated = $request->validated();
+        $selectedRole = Role::findOrFail($validated['role_id']);
 
         $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => $validated['role'],
+            'role' => $selectedRole->slug,
+            'role_id' => $selectedRole->id,
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
@@ -167,12 +175,13 @@ class UserController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->role,
+            'role_id' => $user->role_id,
             'is_active' => (bool) $user->is_active,
         ]);
 
         return redirect()
             ->route('admin.users.index')
-            ->with('success', "Akun untuk {$user->name} ({$user->role}) berhasil dibuat.");
+            ->with('success', "Akun untuk {$user->name} ({$selectedRole->name}) berhasil dibuat.");
     }
 
     /**
@@ -194,6 +203,7 @@ class UserController extends Controller
     {
         $this->authorize('update', $user);
         $validated = $request->validated();
+        $selectedRole = Role::findOrFail($validated['role_id']);
         $currentUser = Auth::user();
 
         // Keamanan: Cegah Admin menonaktifkan akunnya sendiri saat sedang login
@@ -204,23 +214,25 @@ class UserController extends Controller
         }
 
         // Keamanan: Cegah Admin menurunkan peran (role) akunnya sendiri menjadi non-admin
-        if ($currentUser && $currentUser->id === $user->id && $validated['role'] !== 'admin') {
+        if ($currentUser && $currentUser->id === $user->id && $selectedRole->slug !== 'admin') {
             return back()
                 ->withInput()
-                ->withErrors(['role' => 'Anda tidak dapat mengubah peran (role) akun Anda sendiri menjadi non-admin.']);
+                ->withErrors(['role_id' => 'Anda tidak dapat mengubah peran (role) akun Anda sendiri menjadi non-admin.']);
         }
 
         $oldValues = [
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->role,
+            'role_id' => $user->role_id,
             'is_active' => (bool) $user->is_active,
         ];
 
         $payload = [
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'role' => $validated['role'],
+            'role' => $selectedRole->slug,
+            'role_id' => $selectedRole->id,
             'is_active' => $validated['is_active'],
         ];
 
@@ -235,6 +247,7 @@ class UserController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->role,
+            'role_id' => $user->role_id,
             'is_active' => (bool) $user->is_active,
         ];
 

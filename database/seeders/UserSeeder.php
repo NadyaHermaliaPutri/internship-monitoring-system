@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +20,10 @@ class UserSeeder extends Seeder
     {
         $password = Hash::make('password123');
 
+        $adminRoleId = Role::where('slug', 'admin')->value('id');
+        $picRoleId = Role::where('slug', 'pic')->value('id');
+        $internRoleId = Role::where('slug', 'intern')->value('id');
+
         // ----------------------------------------------------------------
         // 1. ADMIN / HR — Pengelola sistem, tidak memiliki profil tambahan
         // ----------------------------------------------------------------
@@ -28,6 +33,7 @@ class UserSeeder extends Seeder
                 'name'              => 'Admin HR PT WAN',
                 'password'          => $password,
                 'role'              => 'admin',
+                'role_id'           => $adminRoleId,
                 'is_active'         => true,
                 'email_verified_at' => now(),
             ]
@@ -42,6 +48,7 @@ class UserSeeder extends Seeder
                 'name'              => 'Kak Nazwa',
                 'password'          => $password,
                 'role'              => 'pic',
+                'role_id'           => $picRoleId,
                 'is_active'         => true,
                 'email_verified_at' => now(),
             ]
@@ -61,6 +68,7 @@ class UserSeeder extends Seeder
                 'name'              => 'Ahmad Fikri',
                 'password'          => $password,
                 'role'              => 'intern',
+                'role_id'           => $internRoleId,
                 'is_active'         => true,
                 'email_verified_at' => now(),
             ]
@@ -85,6 +93,7 @@ class UserSeeder extends Seeder
                 'name'              => 'Siti Nurhaliza',
                 'password'          => $password,
                 'role'              => 'intern',
+                'role_id'           => $internRoleId,
                 'is_active'         => false,
                 'email_verified_at' => now(),
             ]

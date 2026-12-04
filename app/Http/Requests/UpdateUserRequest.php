@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -36,7 +37,7 @@ class UpdateUserRequest extends FormRequest
                 Rule::unique('users', 'email')->ignore($targetUserId),
             ],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-            'role' => ['required', 'string', Rule::in(['admin', 'pic', 'intern'])],
+            'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
             'is_active' => ['required', 'boolean'],
         ];
     }
@@ -57,8 +58,8 @@ class UpdateUserRequest extends FormRequest
             'email.unique' => 'Alamat email sudah digunakan oleh pengguna lain.',
             'password.min' => 'Password baru minimal terdiri dari 8 karakter.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
-            'role.required' => 'Peran (role) pengguna wajib dipilih.',
-            'role.in' => 'Peran yang dipilih tidak valid. Pilihan: Admin, PIC, atau Intern.',
+            'role_id.required' => 'Peran (role) pengguna wajib dipilih.',
+            'role_id.exists' => 'Peran yang dipilih tidak valid.',
             'is_active.required' => 'Status aktif akun wajib ditentukan.',
             'is_active.boolean' => 'Format status aktif tidak valid.',
         ];
@@ -69,7 +70,14 @@ class UpdateUserRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $roleId = $this->input('role_id');
+
+        if (empty($roleId) && $this->filled('role')) {
+            $roleId = Role::where('slug', $this->input('role'))->value('id');
+        }
+
         $this->merge([
+            'role_id' => $roleId,
             'is_active' => $this->boolean('is_active'),
         ]);
     }

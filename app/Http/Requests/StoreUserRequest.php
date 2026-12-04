@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,7 +27,7 @@ class StoreUserRequest extends FormRequest
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'email:rfc', 'max:190', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'role' => ['required', 'string', Rule::in(['admin', 'pic', 'intern'])],
+            'role_id' => ['required', 'integer', Rule::exists('roles', 'id')->where('is_active', true)],
             'is_active' => ['nullable', 'boolean'],
         ];
     }
@@ -48,8 +49,8 @@ class StoreUserRequest extends FormRequest
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal terdiri dari 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
-            'role.required' => 'Peran (role) pengguna wajib dipilih.',
-            'role.in' => 'Peran yang dipilih tidak valid. Pilihan: Admin, PIC, atau Intern.',
+            'role_id.required' => 'Peran (role) pengguna wajib dipilih.',
+            'role_id.exists' => 'Peran yang dipilih tidak ditemukan atau sedang nonaktif.',
         ];
     }
 
@@ -58,7 +59,14 @@ class StoreUserRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $roleId = $this->input('role_id');
+
+        if (empty($roleId) && $this->filled('role')) {
+            $roleId = Role::where('slug', $this->input('role'))->value('id');
+        }
+
         $this->merge([
+            'role_id' => $roleId,
             'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
         ]);
     }

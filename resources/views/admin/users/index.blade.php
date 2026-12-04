@@ -335,6 +335,7 @@
                                             name: '{{ addslashes($user->name) }}',
                                             email: '{{ addslashes($user->email) }}',
                                             role: '{{ $user->role }}',
+                                            role_id: '{{ $user->role_id ?? ($roles->firstWhere('slug', $user->role)?->id ?? '') }}',
                                             is_active: {{ $user->is_active ? 'true' : 'false' }},
                                             is_self: {{ $user->id === auth()->id() ? 'true' : 'false' }}
                                         })"
@@ -524,14 +525,16 @@
                     <div class="relative">
                         <select 
                             id="create_role" 
-                            name="role" 
+                            name="role_id" 
                             required
                             class="w-full appearance-none px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#015987]/20 focus:border-[#015987] transition pr-10"
                         >
-                            <option value="" disabled selected>Pilih Role</option>
-                            <option value="intern" {{ old('_modal') === 'create' && old('role') === 'intern' ? 'selected' : '' }}>Peserta Magang (Intern)</option>
-                            <option value="pic" {{ old('_modal') === 'create' && old('role') === 'pic' ? 'selected' : '' }}>PIC Mentor</option>
-                            <option value="admin" {{ old('_modal') === 'create' && old('role') === 'admin' ? 'selected' : '' }}>Admin / HR</option>
+                            <option value="" disabled {{ old('_modal') === 'create' && old('role_id') ? '' : 'selected' }}>Pilih Role</option>
+                            @foreach($roles as $r)
+                                <option value="{{ $r->id }}" {{ old('_modal') === 'create' && (string) old('role_id') === (string) $r->id ? 'selected' : '' }}>
+                                    {{ $r->name }}
+                                </option>
+                            @endforeach
                         </select>
                         <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -698,15 +701,15 @@
                     <div class="relative">
                         <select 
                             id="edit_role" 
-                            name="role" 
-                            x-model="editUser.role"
+                            name="role_id" 
+                            x-model="editUser.role_id"
                             :disabled="editUser.is_self"
                             class="w-full appearance-none px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#015987]/20 focus:border-[#015987] transition pr-10"
                             :class="{'opacity-60 cursor-not-allowed': editUser.is_self}"
                         >
-                            <option value="intern">Peserta Magang (Intern)</option>
-                            <option value="pic">PIC Mentor</option>
-                            <option value="admin">Admin / HR</option>
+                            @foreach($roles as $r)
+                                <option value="{{ $r->id }}">{{ $r->name }}</option>
+                            @endforeach
                         </select>
                         <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -715,7 +718,7 @@
                         </div>
                     </div>
                     <template x-if="editUser.is_self">
-                        <input type="hidden" name="role" :value="editUser.role">
+                        <input type="hidden" name="role_id" :value="editUser.role_id">
                     </template>
                 </div>
 
@@ -1029,6 +1032,7 @@
                 name: '{{ old('_modal') === 'edit' ? old('name', '') : '' }}',
                 email: '{{ old('_modal') === 'edit' ? old('email', '') : '' }}',
                 role: '{{ old('_modal') === 'edit' ? old('role', '') : '' }}',
+                role_id: '{{ old('_modal') === 'edit' ? old('role_id', '') : '' }}',
                 is_active: '{{ old('_modal') === 'edit' ? old('is_active', '1') : '1' }}',
                 is_self: {{ old('_modal') === 'edit' && old('user_id') == auth()->id() ? 'true' : 'false' }},
             },
@@ -1064,6 +1068,7 @@
                     name: user.name,
                     email: user.email,
                     role: user.role,
+                    role_id: String(user.role_id || ''),
                     is_active: user.is_active ? '1' : '0',
                     is_self: user.is_self,
                 };
